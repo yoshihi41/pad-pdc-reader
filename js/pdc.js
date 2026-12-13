@@ -20,7 +20,9 @@ export function parsePdc(input) {
         const n = parseInt(map.get(key) ?? '', 36);
         return Number.isFinite(n) && n > 0 ? n : 0;
       };
-      return { id: num(0), assist: num(9), position: num(15) };
+      // 潜在覚醒は36進2桁の番号が並ぶ
+      const latents = (map.get(2)?.match(/.{2}/g) ?? []).map((v) => parseInt(v, 36));
+      return { id: num(0), assist: num(9), position: num(15), level: num(3), latents };
     });
   });
 
@@ -38,3 +40,7 @@ export function parsePdc(input) {
 
 export const assistIds = (formation) =>
   formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean);
+
+// アシスト先 (アシストが付いているモンスター)。アシスト番号と同じ並び
+export const assistedIds = (formation) =>
+  formation.teams.flatMap((t) => t.filter((m) => m.assist && m.id).map((m) => m.id));

@@ -31,6 +31,50 @@ const cards = mon
     c.canAssist ? 1 : 0, c.evoRootId, (c.altName ?? []).join(' '),
   ]);
 
+// ダメージ上限を変えるスキル効果。[上限(億), 対象の指定方法, 値1, 値2]
+// 指定方法 0:自分 1:自分/リーダー/助っ人/サブのフラグ 2:右隣/左隣/自分のフラグ 3:属性フラグ,タイプフラグ
+function capEffects(skillId, seen = new Set()) {
+  const s = skill[skillId];
+  if (!s || seen.has(skillId)) return [];
+  seen.add(skillId);
+  const p = s.params;
+  switch (s.type) {
+    case 241: return [[p[1], 0]];
+    case 246: return [[p[2], 0]];
+    case 247: return [[p[3], 0]];
+    case 258: return [[p[1], 1, p[2]]];
+    case 266: return [[p[1], 2, p[2]]];
+    case 263: return [[p[1], 3, p[2] ?? 0, p[3] ?? 0]];
+    case 248: return p.slice(1).flatMap((id) => capEffects(id, seen));
+    case 116: case 138: case 232: case 233: {
+      const out = [];
+      for (const id of p) {
+        // 279は「敵が○属性の時」。以降の効果は敵に依存するので数えない
+        if (skill[id]?.type === 279) break;
+        out.push(...capEffects(id, seen));
+      }
+      return out;
+    }
+    default: return [];
+  }
+}
+// スキルを分解して変身先を探す
+function transformTargets(skillId, seen = new Set()) {
+  const s = skill[skillId];
+  if (!s || seen.has(skillId)) return [];
+  seen.add(skillId);
+  if (s.type === 202) return [s.params[0]];
+  return [116, 138, 232, 233].includes(s.type) ? s.params.flatMap((id) => transformTargets(id, seen)) : [];
+}
+const caps = {};
+for (const c of mon) {
+  if (!c?.enabled) continue;
+  const effects = capEffects(c.activeSkillId);
+  for (const id of transformTargets(c.activeSkillId)) effects.push(...capEffects(mon[id]?.activeSkillId));
+  const unique = [...new Map(effects.filter((e) => e[0] > 0).map((e) => [e.join(), e])).values()];
+  if (unique.length) caps[c.id] = unique;
+}
+
 // 図鑑の絞り込み用グループ。コラボ名とイベントはカードの別名タグから判定する
 const enabled = mon.filter((c) => c && c.id > 0 && c.enabled && c.name);
 const EVENTS = [
@@ -82,5 +126,5 @@ const groups = [
 ].filter((g) => g[3].length);
 
 if (cards.length < 10000) throw new Error(`カード数が少なすぎます: ${cards.length}`);
-await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups }));
-console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}`);
+await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups, caps }));
+console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}, caps: ${Object.keys(caps).length}`);

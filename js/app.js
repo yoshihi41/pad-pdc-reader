@@ -1,4 +1,5 @@
-import { parsePdc, isPdcString, assistIds } from './pdc.js';
+import { parsePdc, isPdcString, assistIds, assistedIds } from './pdc.js';
+import { partyOf, teamPower, formatOku } from './power.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
 
@@ -51,27 +52,56 @@ async function openDetail(id) {
 /* ---------- 読み取り ---------- */
 const current = () => state.items.find((i) => i === state.active);
 
-function teamBlock(team, index, count, byId) {
-  const multi = count > 1;
-  const label = multi ? (TEAM_NAMES[index] ?? String(index + 1)) : '';
-  const ids = assistIds({ teams: [team] });
+function numberBox(title, ids, prefix, ghost) {
   const numbers = ids.join(' ');
+  return h('div', { className: 'number-box' },
+    h('b', { textContent: title }),
+    h('output', { className: 'numbers', textContent: numbers || 'アシストなし' }),
+    h('button', {
+      type: 'button', className: `btn${ghost ? ' ghost' : ''}`, disabled: !ids.length,
+      textContent: `${prefix}${title}番号をコピー`,
+      onclick: () => copy(numbers, `${prefix}${title}番号をコピーしました`),
+    }));
+}
+
+function powerBlock(formation, index, zukan) {
+  if (!zukan.caps) return null;
+  const { rows, total, passive } = teamPower(partyOf(formation, index), zukan);
+  if (!rows.length) return null;
+  return h('div', { className: 'power' },
+    h('b', { textContent: '最大火力（全員カンスト時の理論値）' }),
+    h('strong', { textContent: formatOku(total) }),
+    h('small', { textContent: `スキルなし ${formatOku(passive)}` }),
+    h('details', {},
+      h('summary', { textContent: 'キャラごとの内訳と条件' }),
+      rows.map((row) => h('div', { className: 'power-row' },
+        h('button', { type: 'button', className: 'slot', ariaLabel: zukan.byId.get(row.id).name, onclick: () => openDetail(row.id) }, icon(zukan.byId.get(row.id), row.id)),
+        h('ul', {}, row.hits.map((hit) => h('li', {},
+          h('span', { className: `drop-icon d${hit.attr}`, role: 'img', ariaLabel: `${ATTRS[hit.attr]}属性` }),
+          h('em', { textContent: formatOku(hit.cap) }),
+          h('small', { textContent: hit.source })))))),
+      h('p', { className: 'hint', textContent: '敵1体あたり、主・副・第3属性の攻撃がすべて上限に届き、編成内の上限アップスキルをすべて使えた場合の値です。上限は重複せず高い方を使います。キラー、敵の属性で変わる効果、ランダム効果、追い打ちは含みません。' })));
+}
+
+function teamBlock(formation, index, zukan) {
+  const team = formation.teams[index];
+  const multi = formation.teams.length > 1;
+  const label = multi ? (TEAM_NAMES[index] ?? String(index + 1)) : '';
+  const prefix = multi ? `マルチ${label}の` : '';
+  const one = { teams: [team] };
   const slot = (id, kind) => {
     if (!id) return h('span', { className: 'empty', textContent: '—' });
-    const card = byId.get(id);
+    const card = zukan.byId.get(id);
     return h('button', { type: 'button', className: 'slot', ariaLabel: `${kind} ${card?.name ?? ''} No.${id}`, onclick: () => openDetail(id) },
       icon(card, id), h('small', { textContent: id }));
   };
   return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
-    multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `${ids.length}体` })),
-    h('output', { className: 'numbers', textContent: numbers || 'アシストなし' }),
-    h('button', {
-      type: 'button', className: 'btn', disabled: !ids.length,
-      textContent: multi ? `マルチ${label}の番号をコピー` : '番号をコピー',
-      onclick: () => copy(numbers, `${multi ? `マルチ${label}の` : ''}図鑑番号をコピーしました`),
-    }),
+    multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `アシスト${assistIds(one).length}体` })),
+    numberBox('アシスト', assistIds(one), prefix, false),
+    numberBox('アシスト先', assistedIds(one), prefix, true),
     h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
     h('div', { className: 'row' }, h('b', { textContent: 'モンスター' }), team.map((m) => slot(m.id, 'モンスター'))),
+    powerBlock(formation, index, zukan),
   );
 }
 
@@ -80,7 +110,7 @@ async function renderTeams(item) {
   if (item !== current()) return;
   const teams = item.formation?.teams ?? [];
   $('#teams-panel').hidden = !teams.length;
-  $('#teams').replaceChildren(...teams.map((t, i) => teamBlock(t, i, teams.length, zukan.byId)));
+  $('#teams').replaceChildren(...teams.map((_, i) => teamBlock(item.formation, i, zukan)));
 }
 
 function renderTabs() {
