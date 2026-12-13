@@ -98,7 +98,7 @@ function teamBlock(formation, index, zukan) {
   return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
     multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `アシスト${team.filter((m) => m.assist).length}体` })),
     numberBox('アシスト', assistIds(one), prefix, false),
-    numberBox('アシスト先', baseIds(one), prefix, true),
+    numberBox('モンスター', baseIds(one), prefix, true),
     h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
     h('div', { className: 'row' }, h('b', { textContent: 'モンスター' }), team.map((m) => slot(m.id, 'モンスター'))),
     powerBlock(formation, index, zukan),

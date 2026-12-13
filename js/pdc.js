@@ -44,7 +44,7 @@ const unique = (ids) => [...new Set(ids)];
 export const assistIds = (formation) =>
   unique(formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean));
 
-// アシスト先 (本体)。アシストの有無に関係なく全員
+// モンスター (本体)。アシストの有無に関係なく全員
 export const baseIds = (formation) =>
   unique(formation.teams.flatMap((t) => t.map((m) => m.id)).filter(Boolean));
 
