@@ -6,6 +6,17 @@
 <meta name="theme-color" content="#2a1608">
 <title>PDCリーダー</title>
 <meta name="description" content="PDCの編成画像から、アシストの図鑑番号とメモを読み取るツール">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PDCリーダー">
+<meta property="og:title" content="PDCリーダー｜パズドラ編成画像の読み取りツール">
+<meta property="og:description" content="PDCの画像を選ぶだけで、アシストの図鑑番号とメモをコピー。キャラ図鑑つき。">
+<meta property="og:url" content="https://yoshihi41.github.io/pad-pdc-reader/">
+<meta property="og:image" content="https://yoshihi41.github.io/pad-pdc-reader/og.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PDCリーダー：編成画像から図鑑番号とメモをコピー">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="./css/style.css">
@@ -61,9 +72,12 @@
 
   <div data-view="zukan" hidden>
     <input type="search" id="query" placeholder="名前・図鑑番号で検索" aria-label="図鑑を検索">
+    <button type="button" id="open-groups" aria-haspopup="dialog"><span>コラボ・イベントを選ぶ</span><small id="group-count"></small></button>
+    <div id="chips"></div>
     <div id="attr-filter" role="group" aria-label="主属性で絞り込み"></div>
     <p id="zukan-info" class="note">読み込み中…</p>
     <div id="zukan-list"></div>
+    <button type="button" class="btn ghost" id="more" hidden>もっと見る</button>
   </div>
 </main>
 
@@ -72,6 +86,14 @@
   <button type="button" data-tab="zukan" aria-current="false"><span class="egg" aria-hidden="true"></span>図鑑</button>
 </nav>
 
+<dialog id="groups" aria-label="コラボ・イベントを選ぶ">
+  <input type="search" id="group-query" placeholder="コラボ名で探す" aria-label="コラボ名で探す">
+  <div id="group-list"></div>
+  <div class="group-actions">
+    <button type="button" class="btn ghost" id="group-clear">すべて外す</button>
+    <button type="button" class="btn" id="group-done">決定</button>
+  </div>
+</dialog>
 <dialog id="dialog">
   <button type="button" id="close" aria-label="閉じる">×</button>
   <div id="dialog-body"></div>

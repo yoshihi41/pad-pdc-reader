@@ -31,6 +31,56 @@ const cards = mon
     c.canAssist ? 1 : 0, c.evoRootId, (c.altName ?? []).join(' '),
   ]);
 
+// 図鑑の絞り込み用グループ。コラボ名とイベントはカードの別名タグから判定する
+const enabled = mon.filter((c) => c && c.id > 0 && c.enabled && c.name);
+const EVENTS = [
+  ['クリスマス', 'クリスマス'], ['お正月', 'お正月'], ['バレンタイン', 'バレンタイン'],
+  ['ジューンブライド', 'ジューンブライド'], ['水着・夏休み', '水着'], ['ハロウィン', 'ハロウィン'], ['学園・新学期', '学園'],
+];
+const SERIES = [
+  'フェス限定', 'フェス限ヒロイン', '龍契士＆龍喚士', '龍楽士', '四神', '西洋神', '北欧神', '和神', '東洋神', 'インド神',
+  'エジプト神', '戦国神', '三国神', 'ケルト神', 'メソポタミア神', '英雄神', '明王神', '天使', '悪魔', '星機神',
+];
+// タグの先頭候補では分かりにくいコラボ名
+const COLLAB_NAMES = {
+  1: 'ガンホー', 5: 'ぐんまのやぼう', 9: 'パズドロイド', 41: 'ミニキャラ', 57: 'Pepper', 59: 'ひるね姫',
+  79: "Fate/stay night [Heaven's Feel]", 81: 'うまい棒', 103: 'パズドラゴー', 105: 'ONE PIECE', 115: '週刊少年マガジン',
+  89: '遊戯王デュエルモンスターズ', 90: 'ディズニー ピクセルRPG', 118: '名探偵コナン＆YAIBA', 123: 'アイドルマスター シンデレラガールズ',
+};
+
+const byTag = (tag) => enabled.filter((c) => c.altName?.includes(tag)).map((c) => c.id);
+const collabs = new Map();
+for (const c of enabled) {
+  // 10000以上はガチャのシリーズ番号なので除く
+  if (!c.collabId || c.collabId >= 10000) continue;
+  if (!collabs.has(c.collabId)) collabs.set(c.collabId, []);
+  collabs.get(c.collabId).push(c);
+}
+const collabName = (id, list) => {
+  if (COLLAB_NAMES[id]) return COLLAB_NAMES[id];
+  const count = new Map();
+  for (const c of list) for (const t of c.altName ?? []) count.set(t, (count.get(t) ?? 0) + 1);
+  const [top] = [...count].sort((a, b) => b[1] - a[1]);
+  return top && top[1] > list.length / 3 ? top[0] : `コラボ(${list[0].name}など)`;
+};
+
+// 同じ名前のコラボ番号が複数あるものはまとめる
+const byName = new Map();
+for (const [id, list] of collabs) {
+  const name = collabName(id, list);
+  const entry = byName.get(name) ?? [`c:${id}`, 2, name, []];
+  entry[3].push(...list.map((c) => c.id));
+  byName.set(name, entry);
+}
+
+// [キー, 分類, 名前, カードID]
+const groups = [
+  ...EVENTS.map(([name, tag]) => [`e:${tag}`, 0, name, byTag(tag)]),
+  ...SERIES.map((tag) => [`s:${tag}`, 1, tag, byTag(tag)]),
+  ...[...byName.values()]
+    .sort((a, b) => Math.max(...b[3]) - Math.max(...a[3])), // 新しいコラボから順に
+].filter((g) => g[3].length);
+
 if (cards.length < 10000) throw new Error(`カード数が少なすぎます: ${cards.length}`);
-await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills }));
-console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}`);
+await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups }));
+console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}`);

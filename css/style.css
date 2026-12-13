@@ -125,6 +125,24 @@ summary { cursor: pointer; font-size: 13px; color: var(--sub); }
 .orb { width: 48px; height: 48px; padding: 0; border: 3px solid transparent; }
 .orb[aria-pressed="true"] { border-color: #fff; transform: scale(1.12); }
 #attr-filter:has([aria-pressed="true"]) [aria-pressed="false"] { opacity: .45; }
+#open-groups { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; padding: 10px 12px; text-align: left; font-weight: 700; background: var(--field); border: 2px solid var(--line); border-radius: 12px; }
+#open-groups::after { content: "▼"; margin-left: 8px; font-size: 11px; color: var(--gold); }
+#open-groups span { flex: 1; }
+#open-groups small { color: var(--gold); }
+#chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#chips:empty { display: none; }
+.chip { display: flex; gap: 6px; padding: 3px 12px; font-size: 13px; font-weight: 700; color: #3a2400; background: var(--gold); border: 0; border-radius: 999px; }
+#groups[open] { display: flex; flex-direction: column; gap: 10px; height: 80dvh; }
+#group-query { flex: none; }
+#group-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+#group-list fieldset { margin: 0 0 10px; padding: 0; border: 0; }
+#group-list legend { font-size: 13px; font-weight: 900; color: var(--gold); }
+#group-list label { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#group-list label span { flex: 1; }
+#group-list input { width: 20px; height: 20px; accent-color: var(--gold); flex: none; }
+#group-list small { color: var(--sub); }
+.group-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 4px; }
+
 #zukan-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .card { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; padding: 8px; text-align: left; font-weight: 700; line-height: 1.4; background: var(--panel); border: 2px solid var(--line); border-radius: 14px; }
 .card small { display: block; color: var(--sub); font-weight: 500; }

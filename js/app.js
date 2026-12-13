@@ -1,6 +1,6 @@
 import { parsePdc, isPdcString, assistIds } from './pdc.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
-import { loadZukan, icon, detail, search, h, ATTRS } from './zukan.js';
+import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
 
 const $ = (s) => document.querySelector(s);
 const MAX_ITEMS = 5;
@@ -219,19 +219,67 @@ function addFiles(files) {
 }
 
 /* ---------- 図鑑 ---------- */
+const PAGE = 60;
+const CATEGORIES = ['季節イベント', 'シリーズ', 'コラボ'];
+const selected = new Set();
 let attr = null;
+let limit = PAGE;
+
 async function renderZukan() {
   const info = $('#zukan-info');
   try {
     const zukan = await loadZukan();
-    const { total, items } = search(zukan, $('#query').value, attr);
+    const { total, items } = search(zukan, $('#query').value, attr, selected, limit);
     info.textContent = total > items.length ? `${total}件中 ${items.length}件を表示` : `${total}件`;
+    $('#more').hidden = total <= items.length;
     $('#zukan-list').replaceChildren(...items.map((c) =>
       h('button', { type: 'button', className: 'card', onclick: () => openDetail(c.id) },
         icon(c, c.id), h('span', {}, h('small', { textContent: `No.${c.id}` }), c.name))));
+    renderChips(zukan);
   } catch (e) {
     info.textContent = e.message;
   }
+}
+
+// 条件が変わったら先頭から表示し直す
+function refresh() {
+  limit = PAGE;
+  renderZukan();
+}
+
+function renderChips(zukan) {
+  $('#group-count').textContent = selected.size ? `${selected.size}件選択中` : '';
+  $('#chips').replaceChildren(...zukan.groups.filter((g) => selected.has(g.key)).map((g) =>
+    h('button', { type: 'button', className: 'chip', ariaLabel: `${g.name}の選択を外す`, onclick: () => { selected.delete(g.key); refresh(); } },
+      g.name, h('b', { textContent: '×' }))));
+}
+
+async function openGroups() {
+  const zukan = await loadZukan().catch(() => null);
+  if (!zukan) return toast('図鑑データを読み込めませんでした');
+  $('#group-query').value = '';
+  $('#group-list').replaceChildren(...CATEGORIES.map((title, category) =>
+    h('fieldset', {}, h('legend', { textContent: title }),
+      zukan.groups.filter((g) => g.category === category).map((g) =>
+        h('label', {},
+          h('input', {
+            type: 'checkbox', checked: selected.has(g.key),
+            onchange: (e) => { if (e.target.checked) selected.add(g.key); else selected.delete(g.key); refresh(); },
+          }),
+          h('span', { textContent: g.name }), h('small', { textContent: g.ids.size }))))));
+  $('#groups').showModal();
+}
+
+function filterGroups() {
+  const q = normalize($('#group-query').value.trim());
+  document.querySelectorAll('#group-list fieldset').forEach((set) => {
+    let shown = 0;
+    set.querySelectorAll('label').forEach((label) => {
+      label.hidden = q && !normalize(label.querySelector('span').textContent).includes(q);
+      if (!label.hidden) shown++;
+    });
+    set.hidden = !shown;
+  });
 }
 
 /* ---------- 初期化 ---------- */
@@ -256,14 +304,24 @@ $('#close').addEventListener('click', () => $('#dialog').close());
 $('#dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 let timer;
-$('#query').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(renderZukan, 200); });
+$('#query').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 200); });
+$('#more').addEventListener('click', () => { limit += PAGE; renderZukan(); });
+$('#open-groups').addEventListener('click', openGroups);
+$('#group-query').addEventListener('input', filterGroups);
+$('#group-clear').addEventListener('click', () => {
+  selected.clear();
+  document.querySelectorAll('#group-list input').forEach((i) => { i.checked = false; });
+  refresh();
+});
+$('#group-done').addEventListener('click', () => $('#groups').close());
+$('#groups').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#attr-filter').append(...ATTRS.map((name, i) =>
   h('button', {
     type: 'button', className: `orb d${i}`, ariaLabel: name, title: name, ariaPressed: 'false',
     onclick: (e) => {
       attr = attr === i ? null : i;
       document.querySelectorAll('#attr-filter button').forEach((b) => { b.ariaPressed = String(b === e.currentTarget && attr !== null); });
-      renderZukan();
+      refresh();
     },
   })));
 loadZukan().catch(() => {});

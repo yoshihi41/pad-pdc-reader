@@ -7,13 +7,17 @@ let promise;
 export function loadZukan() {
   promise ??= fetch('./data/cards.json')
     .then((r) => { if (!r.ok) throw new Error('図鑑データを読み込めませんでした'); return r.json(); })
-    .then(({ cards, skills }) => {
+    .then(({ cards, skills, groups = [] }) => {
       const list = cards.map((c) => ({
         id: c[0], name: c[1], attrs: c[2], types: c[3], rarity: c[4], cost: c[5], maxLevel: c[6],
         hp: c[7], atk: c[8], rcv: c[9], awakenings: c[10], superAwakenings: c[11],
         skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16],
       }));
-      return { list, byId: new Map(list.map((c) => [c.id, c])) };
+      return {
+        list,
+        byId: new Map(list.map((c) => [c.id, c])),
+        groups: groups.map(([key, category, name, ids]) => ({ key, category, name, ids: new Set(ids) })),
+      };
     })
     .catch((e) => { promise = undefined; throw e; });
   return promise;
@@ -82,10 +86,10 @@ export function detail(card, zukan, onSelect) {
   );
 }
 
-const normalize = (s) =>
+export const normalize = (s) =>
   s.normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
 
-export function search(zukan, query, attr, limit = 60) {
+export function search(zukan, query, attr, selected, limit) {
   const q = normalize(query.trim());
   const ids = q.split(/[\s,、]+/);
   const byNumber = q && ids.every((v) => /^\d+$/.test(v));
@@ -93,5 +97,10 @@ export function search(zukan, query, attr, limit = 60) {
     ? ids.map((v) => zukan.byId.get(Number(v))).filter(Boolean)
     : zukan.list.filter((c) => !q || normalize(`${c.name} ${c.alt}`).includes(q)).reverse();
   if (attr !== null) hits = hits.filter((c) => c.attrs[0] === attr);
+  // 選んだコラボ・イベントは「いずれかに当てはまる」で絞り込む
+  if (selected.size) {
+    const groups = zukan.groups.filter((g) => selected.has(g.key));
+    hits = hits.filter((c) => groups.some((g) => g.ids.has(c.id)));
+  }
   return { total: hits.length, items: hits.slice(0, limit) };
 }
