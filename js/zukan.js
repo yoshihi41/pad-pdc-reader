@@ -1,0 +1,97 @@
+// 図鑑データと表示部品
+const IMG = 'https://mapaler.github.io/PADDashFormation/images/';
+export const ATTRS = ['火', '水', '木', '光', '闇'];
+const TYPES = { 0: '進化用', 1: 'バランス', 2: '体力', 3: '回復', 4: 'ドラゴン', 5: '神', 6: '攻撃', 7: '悪魔', 8: 'マシン', 12: '能力覚醒用', 14: '強化合成用', 15: '売却用' };
+
+let promise;
+export function loadZukan() {
+  promise ??= fetch('./data/cards.json')
+    .then((r) => { if (!r.ok) throw new Error('図鑑データを読み込めませんでした'); return r.json(); })
+    .then(({ cards, skills }) => {
+      const list = cards.map((c) => ({
+        id: c[0], name: c[1], attrs: c[2], types: c[3], rarity: c[4], cost: c[5], maxLevel: c[6],
+        hp: c[7], atk: c[8], rcv: c[9], awakenings: c[10], superAwakenings: c[11],
+        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16],
+      }));
+      return { list, byId: new Map(list.map((c) => [c.id, c])) };
+    })
+    .catch((e) => { promise = undefined; throw e; });
+  return promise;
+}
+
+export function h(tag, props = {}, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children.flat().filter((c) => c != null && c !== false));
+  return el;
+}
+
+// アイコン画像は100体ごとのシート (10列, 102px間隔, 1024px四方)
+export function icon(card, id) {
+  const i = (id - 1) % 100;
+  const el = h('span', { className: `icon a${card?.attrs[0] ?? 'x'}` });
+  const img = h('span', { className: 'sheet' });
+  img.style.backgroundImage = `url(${IMG}cards_ja/CARDS_${String(Math.ceil(id / 100)).padStart(3, '0')}.PNG)`;
+  img.style.setProperty('--x', i % 10);
+  img.style.setProperty('--y', Math.floor(i / 10));
+  el.append(img);
+  return el;
+}
+
+const awakenings = (ids) =>
+  h('div', { className: 'awk' }, ids.map((n) => {
+    const el = h('i');
+    el.style.setProperty('--n', n);
+    return el;
+  }));
+
+const block = (label, ...body) => h('section', {}, h('h3', { textContent: label }), ...body);
+
+function skillBlock(label, s, showTurn) {
+  if (!s) return null;
+  const [name, desc, cd, lv] = s;
+  const turn = showTurn && cd ? `（${cd}→${cd - Math.max(0, lv - 1)}ターン）` : '';
+  return block(label, h('strong', { textContent: name + turn }), h('p', { textContent: desc }));
+}
+
+export function detail(card, zukan, onSelect) {
+  const family = zukan.list.filter((c) => c.root === card.root && c.id !== card.id && card.root);
+  const q = encodeURIComponent(`パズドラ ${card.name} 評価`);
+  return h('article', { className: 'detail' },
+    h('header', {},
+      icon(card, card.id),
+      h('div', {},
+        h('small', { textContent: `No.${card.id}　★${card.rarity}　コスト${card.cost}` }),
+        h('h2', { textContent: card.name }),
+        h('div', { className: 'tags' },
+          card.attrs.filter((a) => ATTRS[a]).map((a) => h('span', { className: `tag a${a}`, textContent: ATTRS[a] })),
+          card.types.filter((t) => TYPES[t]).map((t) => h('span', { className: 'tag', textContent: TYPES[t] })),
+          card.canAssist && h('span', { className: 'tag assist', textContent: 'アシスト可' }),
+        ),
+      ),
+    ),
+    h('dl', { className: 'stats' },
+      [['HP', card.hp], ['攻撃', card.atk], ['回復', card.rcv], ['最大Lv', card.maxLevel]]
+        .map(([k, v]) => h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v })))),
+    card.awakenings.length ? block('覚醒スキル', awakenings(card.awakenings)) : null,
+    card.superAwakenings.length ? block('超覚醒', awakenings(card.superAwakenings)) : null,
+    skillBlock('スキル', card.skill, true),
+    skillBlock('リーダースキル', card.leader, false),
+    family.length ? block('同じ進化系統', h('div', { className: 'family' }, family.map((c) =>
+      h('button', { type: 'button', ariaLabel: c.name, title: c.name, onclick: () => onSelect(c.id) }, icon(c, c.id))))) : null,
+    h('a', { className: 'btn ghost', href: `https://www.google.com/search?q=${q}`, target: '_blank', rel: 'noopener', textContent: '攻略サイトの評価を探す' }),
+  );
+}
+
+const normalize = (s) =>
+  s.normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+
+export function search(zukan, query, attr, limit = 60) {
+  const q = normalize(query.trim());
+  const ids = q.split(/[\s,、]+/);
+  const byNumber = q && ids.every((v) => /^\d+$/.test(v));
+  let hits = byNumber
+    ? ids.map((v) => zukan.byId.get(Number(v))).filter(Boolean)
+    : zukan.list.filter((c) => !q || normalize(`${c.name} ${c.alt}`).includes(q)).reverse();
+  if (attr !== null) hits = hits.filter((c) => c.attrs[0] === attr);
+  return { total: hits.length, items: hits.slice(0, limit) };
+}

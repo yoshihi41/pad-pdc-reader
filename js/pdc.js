@@ -1,0 +1,40 @@
+// PDCのQRコード文字列を解析する
+// 形式: "版,チーム数-1]バッジ}メンバー}メンバー…]…" 各項目は 2桁キー(36進) + 値(36進)
+const PATTERN = /^\d+,\d+\]/;
+
+export const isPdcString = (s) => PATTERN.test(s.trim());
+
+export function parsePdc(input) {
+  const text = input.trim();
+  if (!isPdcString(text)) throw new Error('PDCのQRコードではありません');
+  const [head, ...teamStrs] = text.split(']');
+  const teamCount = Number(head.split(',')[1]) + 1;
+
+  const teams = teamStrs.map((str) => {
+    const [, ...members] = str.split('}');
+    return members.filter(Boolean).map((m) => {
+      const map = new Map(
+        m.split(',').filter(Boolean).map((v) => [parseInt(v.slice(0, 2), 36), v.slice(2)]),
+      );
+      const num = (key) => {
+        const n = parseInt(map.get(key) ?? '', 36);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      };
+      return { id: num(0), assist: num(9), position: num(15) };
+    });
+  });
+
+  // 2人協力は、2P側のリーダーが1P側の6枠目に入っている
+  if (teamCount === 2 && teams.length === 2) {
+    const i = teams[0].findIndex((m) => m.position === 5);
+    if (i >= 0) {
+      const [leader] = teams[0].splice(i, 1);
+      teams[1].unshift({ ...leader, position: 0 });
+    }
+  }
+  teams.forEach((t) => t.sort((a, b) => a.position - b.position));
+  return { teamCount, teams };
+}
+
+export const assistIds = (formation) =>
+  formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean);
