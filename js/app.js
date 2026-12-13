@@ -1,4 +1,4 @@
-import { parsePdc, isPdcString, assistIds, assistedIds } from './pdc.js';
+import { parsePdc, isPdcString, assistIds, assistedIds, missingTeams } from './pdc.js';
 import { partyOf, teamPower, formatOku } from './power.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
@@ -96,7 +96,7 @@ function teamBlock(formation, index, zukan) {
       icon(card, id), h('small', { textContent: id }));
   };
   return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
-    multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `アシスト${assistIds(one).length}体` })),
+    multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `アシスト${team.filter((m) => m.assist).length}体` })),
     numberBox('アシスト', assistIds(one), prefix, false),
     numberBox('アシスト先', assistedIds(one), prefix, true),
     h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
@@ -211,7 +211,10 @@ function queueQr(item) {
         if (qr) {
           item.qrBox = qr.box;
           item.formation = parsePdc(qr.text);
-          item.qr = { kind: 'ok', text: 'QRコードを読み取りました' };
+          const missing = missingTeams(item.formation).map((i) => `マルチ${TEAM_NAMES[i] ?? i + 1}`);
+          item.qr = missing.length
+            ? { kind: 'ng', text: `${missing.join('・')}がQRコードから読み取れませんでした。` }
+            : { kind: 'ok', text: 'QRコードを読み取りました' };
         } else {
           item.qr = { kind: 'ng', text: 'PDCのQRコードが見つかりません。QRが表示された画像を、縮小せずに選んでください。' };
         }

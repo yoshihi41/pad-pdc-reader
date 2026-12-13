@@ -38,9 +38,16 @@ export function parsePdc(input) {
   return { teamCount, teams };
 }
 
-export const assistIds = (formation) =>
-  formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean);
+// 同じ図鑑番号は1つにまとめる (並びは最初に出た順)
+const unique = (ids) => [...new Set(ids)];
 
-// アシスト先 (アシストが付いているモンスター)。アシスト番号と同じ並び
+export const assistIds = (formation) =>
+  unique(formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean));
+
+// アシスト先 (アシストが付いているモンスター)
 export const assistedIds = (formation) =>
-  formation.teams.flatMap((t) => t.filter((m) => m.assist && m.id).map((m) => m.id));
+  unique(formation.teams.flatMap((t) => t.filter((m) => m.assist && m.id).map((m) => m.id)));
+
+// 読み取れなかったチーム (QRが示すチーム数に足りない、またはメンバーが0体)
+export const missingTeams = ({ teamCount, teams }) =>
+  Array.from({ length: teamCount }, (_, i) => i).filter((i) => !teams[i]?.some((m) => m.id || m.assist));

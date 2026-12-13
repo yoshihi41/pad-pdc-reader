@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePdc, assistIds, isPdcString } from '../js/pdc.js';
+import { parsePdc, assistIds, assistedIds, missingTeams, isPdcString } from '../js/pdc.js';
 
 const b = (n) => n.toString(36).padStart(2, '0');
 const member = (id, assist, pos) =>
@@ -19,4 +19,15 @@ test('2人協力は2Pリーダーを2チーム目に戻す', () => {
 test('PDC以外のQRは拒否する', () => {
   assert.equal(isPdcString('https://example.com'), false);
   assert.throws(() => parsePdc('hello'));
+});
+
+test('重複する番号は1つにまとめる', () => {
+  const f = parsePdc(`1,0]0}${member(10, 100, 0)}}${member(10, 100, 1)}}${member(20, 200, 2)}`);
+  assert.deepEqual(assistIds(f), [100, 200]);
+  assert.deepEqual(assistedIds(f), [10, 20]);
+});
+
+test('読み取れないチームを知らせる', () => {
+  const f = parsePdc(`1,2]0}${member(1, 2, 0)}]0}${member(3, 4, 0)}`);
+  assert.deepEqual(missingTeams(f), [2]);
 });
