@@ -2,6 +2,7 @@ import { parsePdc, isPdcString, assistIds, baseIds, missingTeams } from './pdc.j
 import { partyOf, teamPower, formatOku } from './power.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
+import { originResolver } from './henshin.js';
 
 const $ = (s) => document.querySelector(s);
 const MAX_ITEMS = 5;
@@ -89,6 +90,8 @@ function teamBlock(formation, index, zukan) {
   const label = multi ? (TEAM_NAMES[index] ?? String(index + 1)) : '';
   const prefix = multi ? `マルチ${label}の` : '';
   const one = { teams: [team] };
+  const origin = originResolver(zukan.evo);
+  const replaced = [...new Set(team.flatMap((m) => [m.assist, m.id]))].filter((id) => id && origin(id) !== id);
   const slot = (id, kind) => {
     if (!id) return h('span', { className: 'empty', textContent: '—' });
     const card = zukan.byId.get(id);
@@ -97,8 +100,9 @@ function teamBlock(formation, index, zukan) {
   };
   return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
     multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `アシスト${team.filter((m) => m.assist).length}体` })),
-    numberBox('アシスト', assistIds(one), prefix, false),
-    numberBox('モンスター', baseIds(one), prefix, true),
+    numberBox('アシスト', assistIds(one, origin), prefix, false),
+    numberBox('モンスター', baseIds(one, origin), prefix, true),
+    replaced.length ? h('p', { className: 'hint', textContent: `変身後のキャラは、図鑑で見られる変身前の番号に置き換えています（${replaced.map((id) => `${id}→${origin(id)}`).join('、')}）` }) : null,
     h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
     h('div', { className: 'row' }, h('b', { textContent: 'モンスター' }), team.map((m) => slot(m.id, 'モンスター'))),
     powerBlock(formation, index, zukan),

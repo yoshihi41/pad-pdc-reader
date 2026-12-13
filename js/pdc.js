@@ -41,12 +41,13 @@ export function parsePdc(input) {
 // 同じ図鑑番号は1つにまとめる (並びは最初に出た順)
 const unique = (ids) => [...new Set(ids)];
 
-export const assistIds = (formation) =>
-  unique(formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean));
+// origin には変身後の番号を変身前に直す関数を渡す
+export const assistIds = (formation, origin = (id) => id) =>
+  unique(formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean).map(origin));
 
 // モンスター (本体)。アシストの有無に関係なく全員
-export const baseIds = (formation) =>
-  unique(formation.teams.flatMap((t) => t.map((m) => m.id)).filter(Boolean));
+export const baseIds = (formation, origin = (id) => id) =>
+  unique(formation.teams.flatMap((t) => t.map((m) => m.id)).filter(Boolean).map(origin));
 
 // 読み取れなかったチーム (QRが示すチーム数に足りない、またはメンバーが0体)
 export const missingTeams = ({ teamCount, teams }) =>
