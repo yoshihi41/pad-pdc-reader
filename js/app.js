@@ -251,6 +251,23 @@ function addFiles(files) {
   added.forEach(queueQr);
 }
 
+// スマホはCtrl+Vが使えないので、ボタンからクリップボードを読む
+async function pasteImages() {
+  if (!navigator.clipboard?.read) return toast('このブラウザは貼り付けに対応していません。画像を選んでください');
+  try {
+    const images = [];
+    for (const entry of await navigator.clipboard.read()) {
+      const type = entry.types.find((t) => t.startsWith('image/'));
+      if (type) images.push(await entry.getType(type));
+    }
+    if (!images.length) return toast('クリップボードに画像がありません');
+    addFiles(images);
+  } catch (e) {
+    console.error(e);
+    toast(e.name === 'NotAllowedError' ? '貼り付けが許可されませんでした' : 'クリップボードに画像がありません');
+  }
+}
+
 /* ---------- 図鑑 ---------- */
 const PAGE = 60;
 const CATEGORIES = ['季節イベント', 'シリーズ', 'コラボ'];
@@ -327,6 +344,7 @@ document.addEventListener('drop', (e) => {
   e.preventDefault();
   if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files);
 });
+$('#paste').addEventListener('click', pasteImages);
 $('#copy-text').addEventListener('click', () => copy($('#text').value, 'テキストをコピーしました'));
 $('#range-top').addEventListener('input', updateRange);
 $('#range-bottom').addEventListener('input', updateRange);

@@ -49,6 +49,8 @@ h1 {
 .pick-one .egg { width: 56px; height: 56px; }
 .pick-one strong { display: block; font-size: 22px; font-weight: 900; color: #ffe680; text-shadow: 0 2px 0 #000a; }
 .pick-many { margin-top: 12px; padding: 9px; font-weight: 700; border: 2px solid var(--gold-d); border-radius: 999px; background: var(--panel); }
+#paste { display: block; width: 100%; margin-top: 12px; padding: 9px; font-weight: 700; color: var(--ink); border: 2px solid var(--gold-d); border-radius: 999px; background: var(--panel); cursor: pointer; }
+.compact #paste { grid-column: 1 / -1; margin: 0; padding: 7px; font-size: 12px; }
 .compact { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .compact .pick-one { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border-width: 2px; border-radius: 999px; }
 .compact .pick-one .egg { width: 24px; height: 24px; }
