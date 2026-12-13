@@ -63,7 +63,7 @@ export function detail(card, zukan, onSelect) {
         h('small', { textContent: `No.${card.id}　★${card.rarity}　コスト${card.cost}` }),
         h('h2', { textContent: card.name }),
         h('div', { className: 'tags' },
-          card.attrs.filter((a) => ATTRS[a]).map((a) => h('span', { className: `tag a${a}`, textContent: ATTRS[a] })),
+          card.attrs.filter((a) => ATTRS[a]).map((a) => h('span', { className: `drop-icon d${a}`, role: 'img', ariaLabel: `${ATTRS[a]}属性`, title: ATTRS[a] })),
           card.types.filter((t) => TYPES[t]).map((t) => h('span', { className: 'tag', textContent: TYPES[t] })),
           card.canAssist && h('span', { className: 'tag assist', textContent: 'アシスト可' }),
         ),

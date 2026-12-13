@@ -3,7 +3,9 @@ import { toCanvas, readQr, guessTextTop, readText } from './image.js';
 import { loadZukan, icon, detail, search, h, ATTRS } from './zukan.js';
 
 const $ = (s) => document.querySelector(s);
-const state = { canvas: null, qrBox: null, job: 0, ocrQueue: Promise.resolve() };
+const MAX_ITEMS = 5;
+const TEAM_NAMES = 'ABC';
+const state = { items: [], active: null, qrQueue: Promise.resolve(), ocrQueue: Promise.resolve() };
 
 function toast(message) {
   const el = $('#toast');
@@ -47,27 +49,90 @@ async function openDetail(id) {
 }
 
 /* ---------- 読み取り ---------- */
-async function renderTeams(formation) {
-  const zukan = await loadZukan().catch(() => ({ byId: new Map() }));
-  const slot = (id, label) => {
+const current = () => state.items.find((i) => i === state.active);
+
+function teamBlock(team, index, count, byId) {
+  const multi = count > 1;
+  const label = multi ? (TEAM_NAMES[index] ?? String(index + 1)) : '';
+  const ids = assistIds({ teams: [team] });
+  const numbers = ids.join(' ');
+  const slot = (id, kind) => {
     if (!id) return h('span', { className: 'empty', textContent: '—' });
-    const card = zukan.byId.get(id);
-    return h('button', { type: 'button', className: 'slot', ariaLabel: `${label} ${card?.name ?? ''} No.${id}`, onclick: () => openDetail(id) },
+    const card = byId.get(id);
+    return h('button', { type: 'button', className: 'slot', ariaLabel: `${kind} ${card?.name ?? ''} No.${id}`, onclick: () => openDetail(id) },
       icon(card, id), h('small', { textContent: id }));
   };
-  $('#teams').replaceChildren(...formation.teams.map((team, i) =>
-    h('div', { className: 'team' },
-      formation.teams.length > 1 && h('h3', { textContent: `マルチ${'ABC'[i] ?? i + 1}` }),
-      h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
-      h('div', { className: 'row' }, h('b', { textContent: 'モンスター' }), team.map((m) => slot(m.id, 'モンスター'))),
-    )));
+  return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
+    multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `${ids.length}体` })),
+    h('output', { className: 'numbers', textContent: numbers || 'アシストなし' }),
+    h('button', {
+      type: 'button', className: 'btn', disabled: !ids.length,
+      textContent: multi ? `マルチ${label}の番号をコピー` : '番号をコピー',
+      onclick: () => copy(numbers, `${multi ? `マルチ${label}の` : ''}図鑑番号をコピーしました`),
+    }),
+    h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
+    h('div', { className: 'row' }, h('b', { textContent: 'モンスター' }), team.map((m) => slot(m.id, 'モンスター'))),
+  );
 }
 
-function showAssists(formation) {
-  const ids = assistIds(formation);
-  $('#numbers').value = ids.join(' ');
-  $('#numbers-count').textContent = `${ids.length}体`;
-  renderTeams(formation);
+async function renderTeams(item) {
+  const zukan = await loadZukan().catch(() => ({ byId: new Map() }));
+  if (item !== current()) return;
+  const teams = item.formation?.teams ?? [];
+  $('#teams-panel').hidden = !teams.length;
+  $('#teams').replaceChildren(...teams.map((t, i) => teamBlock(t, i, teams.length, zukan.byId)));
+}
+
+function renderTabs() {
+  $('#result').hidden = !state.items.length;
+  $('#pickers').classList.toggle('compact', state.items.length > 0);
+  $('#image-tabs').replaceChildren(...state.items.map((item, i) => {
+    const selected = item === current();
+    return h('div', { className: `image-tab${selected ? ' selected' : ''}` },
+      h('button', { type: 'button', className: 'pick', ariaLabel: `画像${i + 1}を表示`, ariaPressed: String(selected), onclick: () => select(item) },
+        h('img', { src: item.url, alt: '' }),
+        h('span', { textContent: `${i + 1}${item.busy ? '…' : ''}` })),
+      h('button', { type: 'button', className: 'remove', ariaLabel: `画像${i + 1}を消す`, textContent: '×', onclick: () => remove(item) }));
+  }));
+}
+
+function renderStatus(item) {
+  if (item !== current()) return;
+  const qr = $('#qr-status');
+  qr.textContent = item.qr.text;
+  qr.className = `status ${item.qr.kind}`;
+  $('#ocr-status').textContent = item.ocr;
+  $('#ocr').disabled = item.busy;
+}
+
+function setText(item) {
+  if (item !== current()) return;
+  const el = $('#text');
+  el.value = item.text;
+  el.rows = Math.min(24, Math.max(8, item.text.split('\n').length + 2));
+}
+
+function select(item) {
+  state.active = item;
+  renderTabs();
+  if (!item) return;
+  $('#preview').src = item.url;
+  $('#range-top').value = item.top;
+  $('#range-bottom').value = item.bottom;
+  updateRange();
+  renderStatus(item);
+  setText(item);
+  $('#teams-panel').hidden = true;
+  $('#teams').replaceChildren();
+  renderTeams(item);
+}
+
+function remove(item) {
+  item.removed = true;
+  URL.revokeObjectURL(item.url);
+  const i = state.items.indexOf(item);
+  state.items.splice(i, 1);
+  select(item === state.active ? (state.items[Math.min(i, state.items.length - 1)] ?? null) : state.active);
 }
 
 function updateRange() {
@@ -75,90 +140,82 @@ function updateRange() {
   const bottom = Math.max(top + 1, Number($('#range-bottom').value));
   $('#shade-top').style.height = `${top}%`;
   $('#shade-bottom').style.height = `${100 - bottom}%`;
-  return [top / 100, bottom / 100];
+  const item = current();
+  if (item) Object.assign(item, { top, bottom });
 }
 
-async function runOcr() {
-  const { canvas, qrBox, job } = state;
-  if (!canvas) return;
-  const [top, bottom] = updateRange();
-  const button = $('#ocr');
-  const status = $('#ocr-status');
-  button.disabled = true;
-  status.textContent = '文字を読み取り中…（初回は少し時間がかかります）';
-  // OCRは1件ずつ実行する
+// OCRは1件ずつ実行する
+function queueOcr(item) {
+  item.busy = true;
+  item.ocr = '文字を読み取り中…（初回は少し時間がかかります）';
+  renderStatus(item);
+  renderTabs();
   state.ocrQueue = state.ocrQueue.then(async () => {
-    if (job !== state.job) return;
+    if (item.removed) return;
     try {
-      const text = await readText(canvas, top, bottom, qrBox, (p) => {
-        if (job === state.job) status.textContent = `文字を読み取り中… ${Math.round(p * 100)}%`;
+      const canvas = await toCanvas(item.file);
+      item.text = await readText(canvas, item.top / 100, item.bottom / 100, item.qrBox, (p) => {
+        item.ocr = `文字を読み取り中… ${Math.round(p * 100)}%`;
+        renderStatus(item);
       });
-      if (job !== state.job) return;
-      $('#text').value = text;
-      $('#text').rows = Math.min(24, Math.max(8, text.split('\n').length + 2));
-      status.textContent = text ? '誤字があれば直してからコピーしてください。' : '文字が見つかりません。下の範囲を調整してください。';
+      item.ocr = item.text ? '誤字があれば直してからコピーしてください。' : '文字が見つかりません。下の範囲を調整してください。';
+      setText(item);
     } catch (e) {
       console.error(e);
-      if (job === state.job) status.textContent = '文字を読み取れませんでした。通信環境を確認して、もう一度お試しください。';
+      item.ocr = '文字を読み取れませんでした。通信環境を確認して、もう一度お試しください。';
     } finally {
-      if (job === state.job) button.disabled = false;
+      item.busy = false;
+      if (!item.removed) { renderStatus(item); renderTabs(); }
     }
   });
 }
 
-async function handleFile(file) {
-  if (!file?.type.startsWith('image/')) return toast('画像ファイルを選んでください');
-  const job = ++state.job;
-  const status = $('#qr-status');
-  status.className = 'status';
-  status.textContent = 'QRコードを読み取り中…';
-  $('#result').hidden = false;
-  $('#numbers').value = '';
-  $('#numbers-count').textContent = '';
-  $('#text').value = '';
-  $('#teams').replaceChildren();
-  $('#ocr-status').textContent = '';
-  $('#ocr').disabled = true;
-  state.canvas = null;
-  state.qrBox = null;
-
-  try {
-    const canvas = await toCanvas(file);
-    if (job !== state.job) return;
-    state.canvas = canvas;
-    canvas.toBlob((blob) => {
-      const img = $('#preview');
-      URL.revokeObjectURL(img.src);
-      img.src = URL.createObjectURL(blob);
-    });
-
+// 先に全画像のQRを読み、そのあと順番に文字認識する
+function queueQr(item) {
+  state.qrQueue = state.qrQueue.then(async () => {
+    if (item.removed) return;
     try {
-      const qr = await readQr(canvas, isPdcString);
-      if (job !== state.job) return;
-      if (qr) {
-        state.qrBox = qr.box;
-        showAssists(parsePdc(qr.text));
-        status.textContent = 'QRコードを読み取りました';
-        status.classList.add('ok');
-      } else {
-        status.textContent = 'PDCのQRコードが見つかりません。QRが表示された画像を、縮小せずに選んでください。';
-        status.classList.add('ng');
+      const canvas = await toCanvas(item.file);
+      try {
+        const qr = await readQr(canvas, isPdcString);
+        if (qr) {
+          item.qrBox = qr.box;
+          item.formation = parsePdc(qr.text);
+          item.qr = { kind: 'ok', text: 'QRコードを読み取りました' };
+        } else {
+          item.qr = { kind: 'ng', text: 'PDCのQRコードが見つかりません。QRが表示された画像を、縮小せずに選んでください。' };
+        }
+      } catch (e) {
+        console.error(e);
+        item.qr = { kind: 'ng', text: e.message };
       }
+      item.top = Number((guessTextTop(canvas) * 100).toFixed(1));
+      if (item === current()) select(item);
+      queueOcr(item);
     } catch (e) {
       console.error(e);
-      status.textContent = e.message;
-      status.classList.add('ng');
+      item.busy = false;
+      item.qr = { kind: 'ng', text: '画像を開けませんでした' };
+      renderStatus(item);
+      renderTabs();
     }
+  });
+}
 
-    $('#range-top').value = (guessTextTop(canvas) * 100).toFixed(1);
-    $('#range-bottom').value = 100;
-    updateRange();
-    runOcr();
-  } catch (e) {
-    console.error(e);
-    status.textContent = '画像を開けませんでした';
-    status.classList.add('ng');
-  }
+function addFiles(files) {
+  const images = [...files].filter((f) => f.type.startsWith('image/'));
+  if (!images.length) return toast('画像ファイルを選んでください');
+  const room = MAX_ITEMS - state.items.length;
+  if (images.length > room) toast(`画像は${MAX_ITEMS}枚までです。×で消してから追加してください`);
+  const added = images.slice(0, room).map((file) => ({
+    file, url: URL.createObjectURL(file), formation: null, qrBox: null, text: '',
+    top: 60, bottom: 100, busy: true, ocr: '', qr: { kind: '', text: 'QRコードを読み取り中…' },
+  }));
+  if (!added.length) return;
+  state.items.push(...added);
+  showTab('read');
+  select(added[0]);
+  added.forEach(queueQr);
 }
 
 /* ---------- 図鑑 ---------- */
@@ -178,21 +235,22 @@ async function renderZukan() {
 }
 
 /* ---------- 初期化 ---------- */
-$('#file').addEventListener('change', (e) => { handleFile(e.target.files[0]); e.target.value = ''; });
+document.querySelectorAll('input[type="file"]').forEach((input) =>
+  input.addEventListener('change', () => { if (input.files.length) addFiles(input.files); input.value = ''; }));
 document.addEventListener('paste', (e) => {
-  const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
-  if (file) { showTab('read'); handleFile(file); }
+  const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+  if (files.length) addFiles(files);
 });
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
   e.preventDefault();
-  if (e.dataTransfer?.files[0]) { showTab('read'); handleFile(e.dataTransfer.files[0]); }
+  if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files);
 });
-$('#copy-numbers').addEventListener('click', () => copy($('#numbers').value, '図鑑番号をコピーしました'));
 $('#copy-text').addEventListener('click', () => copy($('#text').value, 'テキストをコピーしました'));
 $('#range-top').addEventListener('input', updateRange);
 $('#range-bottom').addEventListener('input', updateRange);
-$('#ocr').addEventListener('click', runOcr);
+$('#ocr').addEventListener('click', () => { const item = current(); if (item) queueOcr(item); });
+$('#text').addEventListener('input', (e) => { const item = current(); if (item) item.text = e.target.value; });
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 $('#close').addEventListener('click', () => $('#dialog').close());
 $('#dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
@@ -201,7 +259,7 @@ let timer;
 $('#query').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(renderZukan, 200); });
 $('#attr-filter').append(...ATTRS.map((name, i) =>
   h('button', {
-    type: 'button', className: `orb a${i}`, textContent: name, ariaPressed: 'false',
+    type: 'button', className: `orb d${i}`, ariaLabel: name, title: name, ariaPressed: 'false',
     onclick: (e) => {
       attr = attr === i ? null : i;
       document.querySelectorAll('#attr-filter button').forEach((b) => { b.ariaPressed = String(b === e.currentTarget && attr !== null); });
