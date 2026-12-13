@@ -1,4 +1,4 @@
-import { parsePdc, isPdcString, assistIds, assistedIds, missingTeams } from './pdc.js';
+import { parsePdc, isPdcString, assistIds, baseIds, missingTeams } from './pdc.js';
 import { partyOf, teamPower, formatOku } from './power.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
@@ -56,7 +56,7 @@ function numberBox(title, ids, prefix, ghost) {
   const numbers = ids.join(' ');
   return h('div', { className: 'number-box' },
     h('b', { textContent: title }),
-    h('output', { className: 'numbers', textContent: numbers || 'アシストなし' }),
+    h('output', { className: 'numbers', textContent: numbers || 'なし' }),
     h('button', {
       type: 'button', className: `btn${ghost ? ' ghost' : ''}`, disabled: !ids.length,
       textContent: `${prefix}${title}番号をコピー`,
@@ -98,7 +98,7 @@ function teamBlock(formation, index, zukan) {
   return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
     multi && h('h3', {}, `マルチ${label}`, h('small', { textContent: `アシスト${team.filter((m) => m.assist).length}体` })),
     numberBox('アシスト', assistIds(one), prefix, false),
-    numberBox('アシスト先', assistedIds(one), prefix, true),
+    numberBox('アシスト先', baseIds(one), prefix, true),
     h('div', { className: 'row' }, h('b', { textContent: 'アシスト' }), team.map((m) => slot(m.assist, 'アシスト'))),
     h('div', { className: 'row' }, h('b', { textContent: 'モンスター' }), team.map((m) => slot(m.id, 'モンスター'))),
     powerBlock(formation, index, zukan),

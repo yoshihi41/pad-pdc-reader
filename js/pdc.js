@@ -44,9 +44,9 @@ const unique = (ids) => [...new Set(ids)];
 export const assistIds = (formation) =>
   unique(formation.teams.flatMap((t) => t.map((m) => m.assist)).filter(Boolean));
 
-// アシスト先 (アシストが付いているモンスター)
-export const assistedIds = (formation) =>
-  unique(formation.teams.flatMap((t) => t.filter((m) => m.assist && m.id).map((m) => m.id)));
+// アシスト先 (本体)。アシストの有無に関係なく全員
+export const baseIds = (formation) =>
+  unique(formation.teams.flatMap((t) => t.map((m) => m.id)).filter(Boolean));
 
 // 読み取れなかったチーム (QRが示すチーム数に足りない、またはメンバーが0体)
 export const missingTeams = ({ teamCount, teams }) =>
