@@ -75,6 +75,31 @@ for (const c of mon) {
   if (unique.length) caps[c.id] = unique;
 }
 
+// 進化ツリー用。[進化元ID, 進化の種類, 変身先ID]
+const byId = new Map(mon.filter((c) => c?.enabled).map((c) => [c.id, c]));
+const kinds = new Map();
+function evoKind(c, seen = new Set()) {
+  if (kinds.has(c.id)) return kinds.get(c.id);
+  const parent = byId.get(c.evoBaseId);
+  if (!parent || parent.id === c.id || seen.has(c.id)) return '';
+  seen.add(c.id);
+  let kind;
+  if (c.evoMaterials[0] === 0xffff) kind = '試練進化';
+  else if (c.evoMaterials.includes(3826)) kind = 'ドット進化';
+  else if (c.awakenings.includes(49)) kind = 'アシスト進化';
+  else if (c.isUltEvo) kind = parent.isUltEvo ? '超究極進化' : '究極進化';
+  else if (parent.isUltEvo) kind = '転生進化';
+  else kind = evoKind(parent, seen) === '転生進化' ? '超転生進化' : '進化';
+  kinds.set(c.id, kind);
+  return kind;
+}
+const evo = {};
+for (const c of byId.values()) {
+  const base = c.evoBaseId !== c.id && byId.has(c.evoBaseId) ? c.evoBaseId : 0;
+  const henshin = [...new Set(c.henshinTo ?? [])].filter((id) => id !== c.id && byId.has(id));
+  if (base || henshin.length) evo[c.id] = [base, evoKind(c), henshin];
+}
+
 // 図鑑の絞り込み用グループ。コラボ名とイベントはカードの別名タグから判定する
 const enabled = mon.filter((c) => c && c.id > 0 && c.enabled && c.name);
 const EVENTS = [
@@ -126,5 +151,5 @@ const groups = [
 ].filter((g) => g[3].length);
 
 if (cards.length < 10000) throw new Error(`カード数が少なすぎます: ${cards.length}`);
-await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups, caps }));
-console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}, caps: ${Object.keys(caps).length}`);
+await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups, caps, evo }));
+console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}, caps: ${Object.keys(caps).length}, evo: ${Object.keys(evo).length}`);

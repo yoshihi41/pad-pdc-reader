@@ -1,4 +1,5 @@
 // 図鑑データと表示部品
+import { buildTree } from './evolution.js';
 const IMG = 'https://mapaler.github.io/PADDashFormation/images/';
 export const ATTRS = ['火', '水', '木', '光', '闇'];
 const TYPES = { 0: '進化用', 1: 'バランス', 2: '体力', 3: '回復', 4: 'ドラゴン', 5: '神', 6: '攻撃', 7: '悪魔', 8: 'マシン', 12: '能力覚醒用', 14: '強化合成用', 15: '売却用' };
@@ -7,7 +8,7 @@ let promise;
 export function loadZukan() {
   promise ??= fetch('./data/cards.json')
     .then((r) => { if (!r.ok) throw new Error('図鑑データを読み込めませんでした'); return r.json(); })
-    .then(({ cards, skills, groups = [], caps = {} }) => {
+    .then(({ cards, skills, groups = [], caps = {}, evo = {} }) => {
       const list = cards.map((c) => ({
         id: c[0], name: c[1], attrs: c[2], types: c[3], rarity: c[4], cost: c[5], maxLevel: c[6],
         hp: c[7], atk: c[8], rcv: c[9], awakenings: c[10], superAwakenings: c[11],
@@ -17,6 +18,7 @@ export function loadZukan() {
         list,
         byId: new Map(list.map((c) => [c.id, c])),
         caps,
+        evo,
         groups: groups.map(([key, category, name, ids]) => ({ key, category, name, ids: new Set(ids) })),
       };
     })
@@ -58,8 +60,33 @@ function skillBlock(label, s, showTurn) {
   return block(label, h('strong', { textContent: name + turn }), h('p', { textContent: desc }));
 }
 
+function evolutionTree(card, zukan, onSelect) {
+  const trees = buildTree(card.id, zukan);
+  if (trees.length === 1 && !trees[0].children.length) return null;
+  const item = ({ id, kind, children }) => {
+    const c = zukan.byId.get(id);
+    const weapon = c.awakenings.includes(49);
+    const current = id === card.id;
+    return h('li', {},
+      h('button', {
+        type: 'button', className: `node${weapon ? ' weapon' : ''}${current ? ' current' : ''}`,
+        ariaCurrent: current ? 'true' : 'false', onclick: () => onSelect(id),
+      },
+      icon(c, id),
+      h('span', {},
+        h('span', { className: 'badges' },
+          h('em', { textContent: kind }),
+          weapon && h('em', { className: 'is-weapon', textContent: '武器' }),
+          !weapon && !children.length && h('em', { className: 'is-last', textContent: '最終形態' }),
+          current && h('em', { className: 'is-current', textContent: '表示中' })),
+        h('span', { textContent: c.name }),
+        h('small', { textContent: `No.${id}` }))),
+      children.length ? h('ul', {}, children.map(item)) : null);
+  };
+  return block('進化ツリー', h('ul', { className: 'tree' }, trees.map(item)));
+}
+
 export function detail(card, zukan, onSelect) {
-  const family = zukan.list.filter((c) => c.root === card.root && c.id !== card.id && card.root);
   const q = encodeURIComponent(`パズドラ ${card.name} 評価`);
   return h('article', { className: 'detail' },
     h('header', {},
@@ -81,8 +108,7 @@ export function detail(card, zukan, onSelect) {
     card.superAwakenings.length ? block('超覚醒', awakenings(card.superAwakenings)) : null,
     skillBlock('スキル', card.skill, true),
     skillBlock('リーダースキル', card.leader, false),
-    family.length ? block('同じ進化系統', h('div', { className: 'family' }, family.map((c) =>
-      h('button', { type: 'button', ariaLabel: c.name, title: c.name, onclick: () => onSelect(c.id) }, icon(c, c.id))))) : null,
+    evolutionTree(card, zukan, onSelect),
     h('a', { className: 'btn ghost', href: `https://www.google.com/search?q=${q}`, target: '_blank', rel: 'noopener', textContent: '攻略サイトの評価を探す' }),
   );
 }
