@@ -1,5 +1,7 @@
 // 図鑑データ生成: node tools/build-data.mjs [ローカルのPADDashFormationディレクトリ]
 import { readFile, writeFile } from 'node:fs/promises';
+import { createSkillParser } from './skill-parser.mjs';
+import { featuresFor } from './skill-features.mjs';
 
 const BASE = 'https://raw.githubusercontent.com/Mapaler/PADDashFormation/master/monsters-info/';
 const local = process.argv[2];
@@ -9,6 +11,19 @@ async function load(name) {
   const res = await fetch(BASE + name);
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
   return res.json();
+}
+
+// 解析コードは別リポジトリのものなので、ローカルがなければ取得して一時フォルダに置く
+async function fetchSource() {
+  const { mkdtemp, writeFile: write } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const dir = await mkdtemp(`${tmpdir()}/pdf-`);
+  for (const f of ['script-universal_function.js', 'script-skill-parser.js']) {
+    const res = await fetch(`https://raw.githubusercontent.com/Mapaler/PADDashFormation/master/${f}`);
+    if (!res.ok) throw new Error(`${f}: HTTP ${res.status}`);
+    await write(`${dir}/${f}`, await res.text());
+  }
+  return dir;
 }
 
 const [mon, skill] = await Promise.all([load('mon_ja.json'), load('skill_ja.json')]);
@@ -40,6 +55,20 @@ function leafTypes(id, seen = new Set()) {
   if (COMPOSITE.has(s.type)) return s.params.flatMap((p) => leafTypes(p, seen));
   return s.type ? [s.type] : [];
 }
+// スキル検索用。PADDashFormationのスキル解析を使って、効果の一覧を作る
+// (ローカルのディレクトリを指定したときだけ作れる。GitHub Actionsでは取得して使う)
+const fx = {};
+{
+  const dir = local ?? await fetchSource();
+  const parse = await createSkillParser(dir, skill);
+  for (const c of cards) {
+    const id = c[17];
+    if (!id || fx[id]) continue;
+    const list = featuresFor(parse, id);
+    if (list.length) fx[id] = list;
+  }
+}
+
 const sig = {};
 for (const c of cards) {
   const id = c[17];
@@ -166,5 +195,5 @@ const groups = [
 ].filter((g) => g[3].length);
 
 if (cards.length < 10000) throw new Error(`カード数が少なすぎます: ${cards.length}`);
-await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups, caps, evo, sig }));
-console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}, caps: ${Object.keys(caps).length}, evo: ${Object.keys(evo).length}, sig: ${Object.keys(sig).length}`);
+await writeFile(new URL('../data/cards.json', import.meta.url), JSON.stringify({ cards, skills, groups, caps, evo, sig, fx }));
+console.log(`cards: ${cards.length}, skills: ${Object.keys(skills).length}, groups: ${groups.length}, caps: ${Object.keys(caps).length}, evo: ${Object.keys(evo).length}, sig: ${Object.keys(sig).length}, fx: ${Object.keys(fx).length}`);

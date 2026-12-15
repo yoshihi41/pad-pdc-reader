@@ -5,51 +5,15 @@ const NAMES = `1 HP強化,2 攻撃強化,3 回復強化,4 火ダメージ軽減,
 const nameMap = new Map(NAMES.split(',').map((s) => { const [id, ...n] = s.split(' '); return [Number(id), n.join(' ')]; }));
 export const awakeningName = (id) => nameMap.get(id) ?? `覚醒${id}`;
 
-// 上位互換 (数字は、基本の覚醒1個を1としたときの強さの目安)
-const TIERS = [
-  { 21: 1, 56: 2 }, { 19: 1, 53: 2 }, { 20: 1, 115: 2 }, { 9: 1, 98: 2 }, { 51: 1, 97: 2 }, { 29: 1, 104: 2 },
-  { 10: 1, 52: 5 }, { 11: 1, 68: 5 }, { 12: 1, 69: 5 }, { 13: 1, 70: 5 },
-  { 27: 1, 96: 2 }, { 45: 1, 50: 2 }, { 43: 1, 107: 2 }, { 61: 1, 111: 2 }, { 60: 1, 108: 2 }, { 78: 1, 110: 2 },
-  { 79: 1, 112: 2 }, { 80: 1, 113: 2 }, { 81: 1, 114: 2 }, { 48: 1, 109: 2 }, { 127: 1, 142: 2 },
-  ...[0, 1, 2, 3, 4].flatMap((i) => [{ [14 + i]: 1, [99 + i]: 2 }, { [22 + i]: 1, [116 + i]: 2 }, { [73 + i]: 1, [121 + i]: 2 }]),
+// 代わりになりうる覚醒 (+付きの上位互換、同じ系統)
+const FAMILIES = [
+  [21, 56], [19, 53], [20, 115], [9, 98], [51, 97], [29, 104], [10, 52], [11, 68], [12, 69], [13, 70],
+  [27, 96], [45, 50], [43, 107, 61, 111, 144], [60, 108], [78, 110], [79, 112], [80, 113], [81, 114], [48, 109], [127, 142],
+  ...[0, 1, 2, 3, 4].flatMap((i) => [[14 + i, 99 + i], [22 + i, 116 + i], [73 + i, 121 + i]]),
 ];
-// 条件をゆるめるときの系統。(ソウル、スキブ、火力各種)
-const LOOSE = [
-  { 145: 1, 146: 1, 147: 1 },
-  { 21: 1, 56: 2, 51: 1, 97: 2 },
-  Object.fromEntries([27, 96, 45, 50, 43, 107, 61, 111, 144, 78, 110, 79, 80, 81, 112, 113, 114, 60, 108, 126,
-    22, 23, 24, 25, 26, 116, 117, 118, 119, 120, 73, 74, 75, 76, 77, 121, 122, 123, 124, 125].map((a) => [a, 1])),
-];
-export const LOOSE_LABELS = ['ソウル系', 'スキブ・スキチャ系', '火力系(2体・追撃・コンボ・列・十字など)'];
-
-const weights = (groups, a) => groups.find((g) => a in g);
-// 同じ系統の覚醒をまとめた「要求」を作る。{ key, need, weights }
-function groupFor(a, level) {
-  if (level === 'loose') {
-    const g = weights(LOOSE, a);
-    if (g) {
-      // 上位互換の強さは引き継ぐ
-      const tier = weights(TIERS, a);
-      return { key: `L${LOOSE.indexOf(g)}`, weights: Object.fromEntries(Object.keys(g).map((k) => [k, tier?.[k] ?? g[k]])) };
-    }
-  }
-  if (level !== 'strict') {
-    const g = weights(TIERS, a);
-    if (g) return { key: `T${TIERS.indexOf(g)}`, weights: g };
-  }
-  return { key: `A${a}`, weights: { [a]: 1 } };
-}
-
-export function requirements(counts, level) {
-  const out = new Map();
-  for (const [a, n] of counts) {
-    const g = groupFor(a, level);
-    const r = out.get(g.key) ?? { weights: g.weights, need: 0 };
-    r.need += n * (g.weights[a] ?? 1);
-    out.set(g.key, r);
-  }
-  return [...out.values()];
-}
+// ソウルは、スキブや操作時間延長でも代わりになる
+const SOULS = [145, 146, 147];
+const SOUL_ALTERNATIVES = [21, 56, 19, 53];
 
 export const countAwakenings = (ids) => {
   const m = new Map();
@@ -57,21 +21,29 @@ export const countAwakenings = (ids) => {
   return m;
 };
 
-// 候補の覚醒がどれだけ要求を満たすか(強さの単位で数える)
-export function matchUnits(reqs, awakenings, superAwakenings = []) {
-  const count = (list) => {
-    const have = countAwakenings(list);
-    return reqs.reduce((sum, r) => {
-      let v = 0;
-      for (const [a, w] of Object.entries(r.weights)) v += (have.get(Number(a)) ?? 0) * w;
-      return sum + Math.min(r.need, v);
-    }, 0);
-  };
-  let best = count(awakenings);
-  for (const s of superAwakenings) best = Math.max(best, count([...awakenings, s]));
-  return best;
+// 絞り込みに使う覚醒の一覧。min が指定する個数(初めは全部0=条件なし)、count は元キャラの個数
+export function awakeningOptions(ids) {
+  const counts = countAwakenings(ids);
+  const options = [...counts].map(([awk, count]) => ({ awk, count, min: 0, original: true }));
+  const seen = new Set(counts.keys());
+  const add = (list) => list.forEach((awk) => { if (!seen.has(awk)) { seen.add(awk); options.push({ awk, count: 0, min: 0, original: false }); } });
+  for (const awk of counts.keys()) {
+    add(FAMILIES.find((f) => f.includes(awk)) ?? []);
+    if (SOULS.includes(awk)) { add(SOULS); add(SOUL_ALTERNATIVES); }
+  }
+  return options;
 }
-export const totalUnits = (reqs) => reqs.reduce((s, r) => s + r.need, 0);
+
+// すべての覚醒が、指定した個数以上あるか。アシストにできないので超覚醒は数えない
+export function awakeningsMatch(awakenings, options) {
+  const have = countAwakenings(awakenings);
+  return options.every((o) => o.min <= 0 || (have.get(o.awk) ?? 0) >= o.min);
+}
+// 並べ替え用。指定した覚醒をどれだけ持つか
+export const awakeningScore = (awakenings, options) => {
+  const have = countAwakenings(awakenings);
+  return options.reduce((sum, o) => sum + (o.min > 0 ? Math.min(have.get(o.awk) ?? 0, 9) : 0), 0);
+};
 
 /* ---------- スキル ---------- */
 const bigramCache = new Map();

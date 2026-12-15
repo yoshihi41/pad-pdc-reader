@@ -99,6 +99,11 @@
   <button type="button" id="close" aria-label="閉じる">×</button>
   <div id="dialog-body"></div>
 </dialog>
+<dialog id="skill-picker" aria-label="スキル条件を追加">
+  <h2>スキル条件を追加</h2>
+  <div class="picker-body"></div>
+  <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">閉じる</button>
+</dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="./js/app.js"></script>
 </body>

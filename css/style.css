@@ -23,6 +23,7 @@ button { cursor: pointer; }
     radial-gradient(circle at 35% 28%, #fff9 0 12%, transparent 34%), var(--c);
 }
 .d0 { --c: var(--a0); --y: 0%; } .d1 { --c: var(--a1); --y: 11.111%; } .d2 { --c: var(--a2); --y: 22.222%; }
+.d6 { --c: #8b7355; --y: 66.667%; } .d7 { --c: #8a4fb8; --y: 77.778%; } .d8 { --c: #5b2a86; --y: 88.889%; } .d9 { --c: #444; --y: 100%; }
 .d3 { --c: var(--a3); --y: 33.333%; } .d4 { --c: var(--a4); --y: 44.444%; } .d5 { --c: var(--a5); --y: 55.556%; border-radius: 22%; }
 .a0 { --c: var(--a0); } .a1 { --c: var(--a1); } .a2 { --c: var(--a2); } .a3 { --c: var(--a3); } .a4 { --c: var(--a4); }
 .egg { display: inline-block; background: url(https://mapaler.github.io/PADDashFormation/images/icon.png) center / contain no-repeat; }
@@ -235,3 +236,40 @@ dialog::backdrop { background: #000b; }
 .sub-row .desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink); opacity: .85; }
 .sub-row .badges .is-skill { color: #fff; background: #2a7fd6; }
 .sub-row .badges .is-awk { color: #3a2400; background: var(--gold); }
+
+/* スキル条件(PDC風) */
+#skill-picker[open] { display: flex; flex-direction: column; gap: 10px; max-height: 85dvh; }
+#skill-picker h2 { margin: 0; font-size: 17px; text-align: center; color: var(--gold); }
+.picker-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.picker-body h3 { margin: 12px 0 6px; font-size: 14px; border-bottom: 2px solid var(--line); }
+.picker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.picker-grid button { min-height: 48px; padding: 6px; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink); background: var(--field); border: 2px solid var(--line); border-radius: 10px; }
+.cond-add { width: 100%; padding: 12px; font-size: 16px; font-weight: 900; color: #3a2400; background: var(--gold); border: 3px solid var(--gold-d); border-radius: 12px; box-shadow: 0 4px 0 var(--gold-d); }
+.conds { display: grid; gap: 8px; }
+.cond { padding: 8px 10px 10px; background: var(--field); border: 2px solid var(--line); border-radius: 12px; }
+.cond header { display: flex; align-items: center; gap: 8px; }
+.cond h4 { margin: 0; font-size: 15px; }
+.trash { padding: 2px 4px; font-size: 18px; background: none; border: 0; }
+.cond-row { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cond-row > b { font-size: 12px; color: var(--gold); }
+.cond-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cond-opt { min-height: 36px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--panel); border: 2px solid var(--line); border-radius: 8px; }
+.cond-opt .drop-icon { display: block; width: 28px; height: 28px; }
+.cond-opt.on { color: #3a2400; background: var(--gold); border-color: var(--gold); }
+.cond-opt.on .drop-icon { outline: 3px solid #fff; }
+.andor { justify-self: start; }
+.andor button { flex: none; padding: 3px 14px; }
+.cond-num { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cond-num input { width: 6.5em; padding: 6px 8px; font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; }
+.sets { max-width: 260px; }
+.awk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.awk-opt { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; background: var(--field); border: 2px solid var(--line); border-radius: 12px; opacity: .7; }
+.awk-opt.original { border-color: var(--gold-d); opacity: 1; }
+.awk-opt.on { opacity: 1; border-color: var(--gold); background: #4a3005; }
+.awk-opt-icon i { display: block; width: 32px; height: 32px; background: url(https://mapaler.github.io/PADDashFormation/images/awoken.png) 0 calc(var(--n) * -32px) no-repeat; }
+.awk-step { display: flex; align-items: center; gap: 6px; }
+.awk-step b { min-width: 1.2em; text-align: center; font-size: 16px; }
+.awk-step button { width: 30px; height: 30px; font-size: 18px; font-weight: 900; line-height: 1; color: var(--ink); background: var(--line); border: 0; border-radius: 50%; }
+.awk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.awk-actions .btn { width: auto; flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
+.awk-orig { font-size: 11px; color: var(--gold); }
