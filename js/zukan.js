@@ -8,17 +8,18 @@ let promise;
 export function loadZukan() {
   promise ??= fetch('./data/cards.json')
     .then((r) => { if (!r.ok) throw new Error('図鑑データを読み込めませんでした'); return r.json(); })
-    .then(({ cards, skills, groups = [], caps = {}, evo = {} }) => {
+    .then(({ cards, skills, groups = [], caps = {}, evo = {}, sig = {} }) => {
       const list = cards.map((c) => ({
         id: c[0], name: c[1], attrs: c[2], types: c[3], rarity: c[4], cost: c[5], maxLevel: c[6],
         hp: c[7], atk: c[8], rcv: c[9], awakenings: c[10], superAwakenings: c[11],
-        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16],
+        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16], skillId: c[17],
       }));
       return {
         list,
         byId: new Map(list.map((c) => [c.id, c])),
         caps,
         evo,
+        sig,
         groups: groups.map(([key, category, name, ids]) => ({ key, category, name, ids: new Set(ids) })),
       };
     })

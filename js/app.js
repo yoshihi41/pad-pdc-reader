@@ -3,6 +3,7 @@ import { partyOf, teamPower, formatOku } from './power.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
 import { originResolver } from './henshin.js';
+import { substitutePanel } from './substitute-ui.js';
 
 const $ = (s) => document.querySelector(s);
 const MAX_ITEMS = 5;
@@ -45,7 +46,24 @@ async function openDetail(id) {
   const card = zukan.byId.get(id);
   if (!card) return toast(`No.${id} は図鑑データにありません`);
   const dialog = $('#dialog');
-  $('#dialog-body').replaceChildren(detail(card, zukan, openDetail));
+  const tabs = [
+    ['図鑑', () => detail(card, zukan, openDetail)],
+    ['スキル代用', () => substitutePanel(card, zukan, 'skill', openDetail)],
+    ['覚醒代用', () => substitutePanel(card, zukan, 'awakening', openDetail)],
+    ['スキル&覚醒', () => substitutePanel(card, zukan, 'both', openDetail)],
+  ];
+  const body = h('div', { className: 'dialog-view' });
+  const bar = h('div', { className: 'dialog-tabs', role: 'tablist' });
+  const built = new Map();
+  const show = (i) => {
+    if (!built.has(i)) built.set(i, tabs[i][1]());
+    body.replaceChildren(built.get(i));
+    bar.querySelectorAll('button').forEach((b, j) => { b.ariaSelected = String(i === j); b.className = i === j ? 'on' : ''; });
+    dialog.scrollTop = 0;
+  };
+  bar.append(...tabs.map(([label], i) => h('button', { type: 'button', role: 'tab', textContent: label, onclick: () => show(i) })));
+  $('#dialog-body').replaceChildren(bar, body);
+  show(0);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
