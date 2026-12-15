@@ -169,7 +169,7 @@ summary { cursor: pointer; font-size: 13px; color: var(--sub); }
 .tabs i, .tabs .egg { width: 28px; height: 28px; }
 dialog { width: min(560px, calc(100% - 24px)); max-height: 88dvh; padding: 16px; color: var(--ink); background: var(--panel); border: 3px solid var(--gold); border-radius: 20px; overscroll-behavior: contain; }
 dialog::backdrop { background: #000b; }
-#close { float: right; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--line); font-size: 20px; line-height: 1; }
+#close, .peek-close { float: right; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--line); font-size: 20px; line-height: 1; }
 .detail header { display: grid; grid-template-columns: 80px 1fr; gap: 12px; clear: both; padding-top: 8px; }
 .detail h2 { margin: 2px 0 6px; font-size: 18px; line-height: 1.35; }
 .detail small { color: var(--sub); }
@@ -273,3 +273,28 @@ dialog::backdrop { background: #000b; }
 .awk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .awk-actions .btn { width: auto; flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
 .awk-orig { font-size: 11px; color: var(--gold); }
+
+/* タイプ・属性の入り切り、覚醒パレット、コピー欄 */
+.type-icon { display: block; width: 32px; height: 32px; background: url(https://mapaler.github.io/PADDashFormation/images/type.png) 0 calc(var(--n) * -32px) no-repeat; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+.toggles button { padding: 3px; background: none; border: 2px solid transparent; border-radius: 10px; opacity: .35; }
+.toggles button.on { opacity: 1; border-color: var(--gold); background: var(--field); }
+.toggles .drop-icon { display: block; width: 34px; height: 34px; }
+.awk-picks { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; min-height: 52px; padding: 6px; background: var(--field); border: 2px solid var(--gold-d); border-radius: 12px; }
+.awk-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.awk-pick { display: inline-flex; align-items: center; gap: 2px; padding: 0; color: var(--ink); background: none; border: 0; font-size: 16px; }
+.awk-pick i, .awk-cell i { display: block; width: 32px; height: 32px; background: url(https://mapaler.github.io/PADDashFormation/images/awoken.png) 0 calc(var(--n) * -32px) no-repeat; }
+.awk-clear { align-self: stretch; padding: 0 8px; font-size: 12px; font-weight: 700; color: #7db4ff; background: none; border: 0; border-left: 2px solid var(--line); }
+.awk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; background: var(--field); border-radius: 12px; }
+.awk-cell { display: grid; place-items: center; height: 44px; padding: 0; background: none; border: 0; border-radius: 8px; }
+.awk-cell:active { background: var(--line); }
+.tap-mode button { flex: 1 1 0; }
+.sub-row.picked { border-color: var(--gold); background: #4a3005; }
+.sub-row.picked::after { content: "✓"; position: absolute; top: 6px; right: 10px; font-weight: 900; color: var(--gold); }
+.sub-row { position: relative; }
+.copy-bar { position: sticky; bottom: -16px; z-index: 2; display: grid; gap: 6px; margin: 0 -4px; padding: 10px; background: var(--panel); border: 2px solid var(--gold); border-radius: 14px; box-shadow: 0 -6px 12px #0008; }
+.copy-bar[hidden] { display: none; }
+.copy-bar > b { font-size: 13px; color: var(--gold); }
+.copy-actions { display: flex; gap: 8px; }
+.copy-actions .btn { flex: 1; padding: 8px; font-size: 13px; }
+#peek { z-index: 5; }

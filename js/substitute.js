@@ -5,15 +5,18 @@ const NAMES = `1 HP強化,2 攻撃強化,3 回復強化,4 火ダメージ軽減,
 const nameMap = new Map(NAMES.split(',').map((s) => { const [id, ...n] = s.split(' '); return [Number(id), n.join(' ')]; }));
 export const awakeningName = (id) => nameMap.get(id) ?? `覚醒${id}`;
 
-// 代わりになりうる覚醒 (+付きの上位互換、同じ系統)
+// 同じ系統の覚醒。後ろほど上位で、上位は下位の代わりになる。w は下位を1としたときの個数換算
+// (スキブ+は2個ぶん。コンボ強化などは1個ずつ数える)
+const family = (ids, w = ids.map(() => 1)) => ({ ids, w });
 const FAMILIES = [
-  [21, 56], [19, 53], [20, 115], [9, 98], [51, 97], [29, 104], [10, 52], [11, 68], [12, 69], [13, 70],
-  [27, 96], [45, 50], [43, 107, 61, 111, 144], [60, 108], [78, 110], [79, 112], [80, 113], [81, 114], [48, 109], [127, 142],
-  ...[0, 1, 2, 3, 4].flatMap((i) => [[14 + i, 99 + i], [22 + i, 116 + i], [73 + i, 121 + i]]),
+  family([21, 56], [1, 2]), family([19, 53], [1, 2]), family([20, 115], [1, 2]), family([9, 98], [1, 2]),
+  family([51, 97], [1, 2]), family([29, 104], [1, 2]),
+  family([10, 52]), family([11, 68]), family([12, 69]), family([13, 70]),
+  family([27, 96]), family([45, 50]), family([43, 107, 61, 111, 144]), family([60, 108]), family([78, 110]),
+  family([79, 112]), family([80, 113]), family([81, 114]), family([48, 109]), family([127, 142]),
+  ...[0, 1, 2, 3, 4].flatMap((i) => [family([14 + i, 99 + i]), family([22 + i, 116 + i]), family([73 + i, 121 + i])]),
 ];
-// ソウルは、スキブや操作時間延長でも代わりになる
-const SOULS = [145, 146, 147];
-const SOUL_ALTERNATIVES = [21, 56, 19, 53];
+const familyOf = new Map(FAMILIES.flatMap((f) => f.ids.map((id) => [id, f])));
 
 export const countAwakenings = (ids) => {
   const m = new Map();
@@ -21,29 +24,42 @@ export const countAwakenings = (ids) => {
   return m;
 };
 
-// 絞り込みに使う覚醒の一覧。min が指定する個数(初めは全部0=条件なし)、count は元キャラの個数
-export function awakeningOptions(ids) {
-  const counts = countAwakenings(ids);
-  const options = [...counts].map(([awk, count]) => ({ awk, count, min: 0, original: true }));
-  const seen = new Set(counts.keys());
-  const add = (list) => list.forEach((awk) => { if (!seen.has(awk)) { seen.add(awk); options.push({ awk, count: 0, min: 0, original: false }); } });
-  for (const awk of counts.keys()) {
-    add(FAMILIES.find((f) => f.includes(awk)) ?? []);
-    if (SOULS.includes(awk)) { add(SOULS); add(SOUL_ALTERNATIVES); }
+// 選んだ覚醒(個数)を、手持ちの覚醒が満たすか。下位を選んだときは上位も数える
+// 返り値は余り(0以上なら満たす)。1つでも足りなければ負
+export function awakeningSurplus(have, selected) {
+  let total = 0;
+  for (const [awk, n] of selected) {
+    if (n <= 0) continue;
+    const f = familyOf.get(awk);
+    let owned;
+    let need = n;
+    if (!f) owned = have.get(awk) ?? 0;
+    else {
+      const at = f.ids.indexOf(awk);
+      owned = f.ids.reduce((sum, id, i) => (i >= at ? sum + (have.get(id) ?? 0) * f.w[i] : sum), 0);
+      need = n * f.w[at];
+    }
+    if (owned < need) return -1;
+    total += owned - need;
   }
-  return options;
+  return total;
 }
 
-// すべての覚醒が、指定した個数以上あるか。アシストにできないので超覚醒は数えない
-export function awakeningsMatch(awakenings, options) {
-  const have = countAwakenings(awakenings);
-  return options.every((o) => o.min <= 0 || (have.get(o.awk) ?? 0) >= o.min);
+// 候補のキャラが条件を満たすか。monster=true なら、モンスターとして使う想定で
+// シンクロ覚醒と超覚醒(1つだけ選べる)も数える。アシストでは使えないので数えない
+export function awakeningMatch(card, selected, { monster = false } = {}) {
+  if (![...selected.values()].some((n) => n > 0)) return 0;
+  const have = countAwakenings(card.awakenings);
+  if (!monster) return awakeningSurplus(have, selected);
+  if (card.sync) have.set(card.sync, (have.get(card.sync) ?? 0) + 1);
+  let best = awakeningSurplus(have, selected);
+  for (const s of new Set(card.superAwakenings)) {
+    have.set(s, (have.get(s) ?? 0) + 1);
+    best = Math.max(best, awakeningSurplus(have, selected));
+    have.set(s, have.get(s) - 1);
+  }
+  return best;
 }
-// 並べ替え用。指定した覚醒をどれだけ持つか
-export const awakeningScore = (awakenings, options) => {
-  const have = countAwakenings(awakenings);
-  return options.reduce((sum, o) => sum + (o.min > 0 ? Math.min(have.get(o.awk) ?? 0, 9) : 0), 0);
-};
 
 /* ---------- スキル ---------- */
 const bigramCache = new Map();

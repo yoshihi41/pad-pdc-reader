@@ -36,14 +36,14 @@ const addSkill = (id) => {
 };
 const max = (v) => v?.max ?? 0;
 
-// [id, 名前, 属性, タイプ, レア, コスト, 最大Lv, HP, 攻撃, 回復, 覚醒, 超覚醒, スキルID, LSID, アシスト可, 進化元ID, 別名, 通常スキルID]
+// [id, 名前, 属性, タイプ, レア, コスト, 最大Lv, HP, 攻撃, 回復, 覚醒, 超覚醒, スキルID, LSID, アシスト可, 進化元ID, 別名, スキルID, シンクロ覚醒ID]
 const cards = mon
   .filter((c) => c && c.id > 0 && c.enabled && c.name)
   .map((c) => [
     c.id, c.name, c.attrs, c.types, c.rarity, c.cost, c.maxLevel,
     max(c.hp), max(c.atk), max(c.rcv), c.awakenings, c.superAwakenings,
     addSkill(c.activeSkillId), addSkill(c.leaderSkillId),
-    c.canAssist ? 1 : 0, c.evoRootId, (c.altName ?? []).join(' '), c.activeSkillId || 0,
+    c.canAssist ? 1 : 0, c.evoRootId, (c.altName ?? []).join(' '), c.activeSkillId || 0, c.syncAwakening || 0,
   ]);
 
 // 代用探し用。スキルを構成する効果の種類番号 (複合スキルは中身まで展開)

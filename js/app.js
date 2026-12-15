@@ -41,16 +41,28 @@ function showTab(name) {
   window.scrollTo(0, 0);
 }
 
+// 今のキャラを変えずに、別のキャラの詳細だけ見る
+async function peekDetail(id) {
+  const zukan = await loadZukan();
+  const card = zukan.byId.get(id);
+  if (!card) return toast(`No.${id} は図鑑データにありません`);
+  const peek = $('#peek');
+  $('#peek-body').replaceChildren(detail(card, zukan, peekDetail));
+  if (!peek.open) peek.showModal();
+  peek.scrollTop = 0;
+}
+
 async function openDetail(id) {
   const zukan = await loadZukan();
   const card = zukan.byId.get(id);
   if (!card) return toast(`No.${id} は図鑑データにありません`);
   const dialog = $('#dialog');
+  const handlers = { onSwitch: openDetail, onPeek: peekDetail, onCopy: copy };
   const tabs = [
     ['図鑑', () => detail(card, zukan, openDetail)],
-    ['スキル代用', () => substitutePanel(card, zukan, 'skill', openDetail)],
-    ['覚醒代用', () => substitutePanel(card, zukan, 'awakening', openDetail)],
-    ['スキル&覚醒', () => substitutePanel(card, zukan, 'both', openDetail)],
+    ['スキル代用', () => substitutePanel(card, zukan, 'skill', handlers)],
+    ['覚醒代用', () => substitutePanel(card, zukan, 'awakening', handlers)],
+    ['スキル&覚醒', () => substitutePanel(card, zukan, 'both', handlers)],
   ];
   const body = h('div', { className: 'dialog-view' });
   const bar = h('div', { className: 'dialog-tabs', role: 'tablist' });

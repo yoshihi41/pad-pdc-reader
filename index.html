@@ -99,6 +99,10 @@
   <button type="button" id="close" aria-label="閉じる">×</button>
   <div id="dialog-body"></div>
 </dialog>
+<dialog id="peek" aria-label="キャラの詳細">
+  <button type="button" class="peek-close" aria-label="閉じる" onclick="this.closest('dialog').close()">×</button>
+  <div id="peek-body"></div>
+</dialog>
 <dialog id="skill-picker" aria-label="スキル条件を追加">
   <h2>スキル条件を追加</h2>
   <div class="picker-body"></div>

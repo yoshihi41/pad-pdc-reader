@@ -1,17 +1,43 @@
 // 代用探しの画面。mode: 'skill' | 'awakening' | 'both'
-import { h, icon, ATTRS, normalize } from './zukan.js';
+import { h, icon, normalize } from './zukan.js';
 import {
-  awakeningName, awakeningOptions, awakeningsMatch, awakeningScore, skillSimilarity, minTurn, finalForms, isCandidate,
+  awakeningName, countAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
 } from './substitute.js';
 import {
   GROUPS, CATEGORIES, CATEGORY, OPS, ORB_NAMES, newCondition, skillMatches, turnMatches, conditionsFromEffects,
 } from './skill-search.js';
 
 const PAGE = 30;
+const MAX_PICK = 5;
+const TYPE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
+const TYPE_NAMES = ['', 'バランス', '体力', '回復', 'ドラゴン', '神', '攻撃', '悪魔', 'マシン'];
+const MODES = [['copy', 'コピー用に選ぶ'], ['peek', '詳細だけ見る'], ['switch', 'キャラを変更']];
+
+// コピー用に選んだキャラ。タブやキャラを切り替えても残す
+const picked = [];
+const prefs = { tap: 'copy' };
 
 const awkIcon = (n) => { const el = h('i'); el.style.setProperty('--n', n); el.title = awakeningName(n); return el; };
 const turnText = (c) => (c.skill?.[2] ? `${c.skill[2]}→${minTurn(c)}ターン` : '');
 const dropIcon = (o) => h('span', { className: `drop-icon d${o}`, role: 'img', ariaLabel: ORB_NAMES[o], title: ORB_NAMES[o] });
+
+const typeIcon = (t) => { const el = h('i', { className: 'type-icon', role: 'img', ariaLabel: TYPE_NAMES[t], title: TYPE_NAMES[t] }); el.style.setProperty('--n', t); return el; };
+
+// アイコンを並べて、複数を入り切りする。全部入りが初期状態。set は選ばれている値
+function iconToggles(values, set, make, onChange, className) {
+  const el = h('div', { className: `toggles ${className}` });
+  for (const v of values) {
+    const b = h('button', { type: 'button', ariaPressed: 'true', className: 'on', onclick: () => {
+      const on = !set.has(v);
+      on ? set.add(v) : set.delete(v);
+      b.className = on ? 'on' : '';
+      b.ariaPressed = String(on);
+      onChange();
+    } }, make(v));
+    el.append(b);
+  }
+  return el;
+}
 
 // ボタンを並べて1つ選ぶ。選択状態はこの関数の中で切り替える
 function segmented(options, current, onPick, className = '') {
@@ -70,14 +96,16 @@ function pickCategory(onPick) {
   dialog.scrollTop = 0;
 }
 
-export function substitutePanel(card, zukan, mode, onSelect) {
+// handlers: { onSwitch(id) キャラを変更, onPeek(id) 詳細だけ見る, onCopy(text, message) }
+export function substitutePanel(card, zukan, mode, handlers) {
   const useSkill = mode !== 'awakening';
   const useAwk = mode !== 'skill';
   const finals = finalForms(zukan);
   const state = {
     sets: [conditionsFromEffects(zukan.fx[card.skillId]), []], active: 0,
     turn: { which: 'max', op: 'lte', value: card.skill ? minTurn(card) : null }, random: false, query: '',
-    awk: awakeningOptions(card.awakenings), attr: null, finalOnly: true, limit: PAGE,
+    awk: countAwakenings(card.awakenings), monster: false,
+    attrs: new Set([0, 1, 2, 3, 4]), types: new Set(TYPE_IDS), finalOnly: true, limit: PAGE,
   };
 
   const root = h('div', { className: 'sub' });
@@ -85,15 +113,19 @@ export function substitutePanel(card, zukan, mode, onSelect) {
   const summary = h('p', { className: 'hint' });
   const more = h('button', { type: 'button', className: 'btn ghost', textContent: 'もっと見る', onclick: () => { state.limit += PAGE; render(); } });
   const conds = h('div', { className: 'conds' });
+  const copyBar = h('div', { className: 'copy-bar' });
+  const rowOf = new Map();
 
   function compute() {
     const q = normalize(state.query.trim()).split(/\s+/).filter(Boolean);
-    const awkActive = state.awk.some((o) => o.min > 0);
+    const allAttrs = state.attrs.size === 5;
+    const allTypes = state.types.size === TYPE_IDS.length;
     const rows = [];
     for (const c of zukan.list) {
       if (c.id === card.id || !isCandidate(c)) continue;
       if (state.finalOnly && !finals.has(c.id)) continue;
-      if (state.attr != null && c.attrs[0] !== state.attr) continue;
+      if (!allAttrs && !state.attrs.has(c.attrs[0])) continue;
+      if (!allTypes && !c.types.some((t) => state.types.has(t))) continue;
       let sim = 0;
       if (useSkill) {
         if (!c.skill) continue;
@@ -102,19 +134,49 @@ export function substitutePanel(card, zukan, mode, onSelect) {
         if (q.length && !q.every((t) => normalize(c.skill[1]).includes(t))) continue;
         sim = skillSimilarity(card, c, zukan.sig);
       }
-      let have = 0;
-      if (useAwk && awkActive) {
-        if (!awakeningsMatch(c.awakenings, state.awk)) continue;
-        have = awakeningScore(c.awakenings, state.awk);
+      let surplus = 0;
+      if (useAwk) {
+        surplus = awakeningMatch(c, state.awk, { monster: state.monster });
+        if (surplus < 0) continue;
       }
-      rows.push({ c, sim, have });
+      rows.push({ c, sim, surplus });
     }
-    rows.sort((a, b) => b.sim - a.sim || b.have - a.have || b.c.id - a.c.id);
+    // 近いスキル → 余りが少ない(条件ぴったりに近い)覚醒 → 新しいキャラ
+    rows.sort((a, b) => b.sim - a.sim || a.surplus - b.surplus || b.c.id - a.c.id);
     return rows;
   }
 
+  /* ----- タップしたときの動作 ----- */
+  const isPicked = (id) => picked.includes(id);
+  function renderCopy() {
+    const text = picked.join(' ');
+    copyBar.hidden = prefs.tap !== 'copy';
+    copyBar.replaceChildren(
+      h('b', { textContent: `コピー用に選択中 ${picked.length}/${MAX_PICK}` }),
+      h('output', { className: 'numbers', textContent: text || 'キャラをタップして選びます（5体まで）' }),
+      h('div', { className: 'copy-actions' },
+        h('button', { type: 'button', className: 'btn', disabled: !picked.length, textContent: '図鑑番号をコピー', onclick: () => handlers.onCopy(text, `図鑑番号をコピーしました（${picked.length}体）`) }),
+        h('button', { type: 'button', className: 'btn ghost', disabled: !picked.length, textContent: '選択を解除', onclick: () => { picked.length = 0; renderCopy(); paintPicked(); } })));
+  }
+  function paintPicked() {
+    for (const [id, el] of rowOf) {
+      el.classList.toggle('picked', isPicked(id));
+      el.ariaPressed = prefs.tap === 'copy' ? String(isPicked(id)) : null;
+    }
+  }
+  function tap(c) {
+    if (prefs.tap === 'peek') return handlers.onPeek(c.id);
+    if (prefs.tap === 'switch') return handlers.onSwitch(c.id);
+    const at = picked.indexOf(c.id);
+    if (at >= 0) picked.splice(at, 1);
+    else if (picked.length >= MAX_PICK) { copyBar.querySelector('b').textContent = `選べるのは${MAX_PICK}体までです。外してから選んでください`; return; }
+    else picked.push(c.id);
+    renderCopy();
+    paintPicked();
+  }
+
   function row({ c, sim }) {
-    return h('button', { type: 'button', className: 'sub-row', onclick: () => onSelect(c.id) },
+    const el = h('button', { type: 'button', className: 'sub-row', onclick: () => tap(c) },
       icon(c, c.id),
       h('span', {},
         h('span', { className: 'badges' },
@@ -124,13 +186,17 @@ export function substitutePanel(card, zukan, mode, onSelect) {
         h('small', { textContent: `No.${c.id}${useSkill ? `　${c.skill[0]}（${turnText(c)}）` : ''}` }),
         useSkill ? h('small', { className: 'desc', textContent: c.skill[1].replace(/\s+/g, ' ') }) : null,
         useAwk && c.awakenings.length ? h('span', { className: 'awk mini' }, c.awakenings.map(awkIcon)) : null));
+    rowOf.set(c.id, el);
+    return el;
   }
 
   function render() {
     const rows = compute();
+    rowOf.clear();
     summary.textContent = `${rows.length}体が見つかりました${rows.length > state.limit ? `（上位${state.limit}体を表示）` : ''}`;
     list.replaceChildren(...(rows.length ? rows.slice(0, state.limit).map(row) : [h('p', { className: 'hint', textContent: '条件に合うキャラがいません。条件を減らしてください。' })]));
     more.hidden = rows.length <= state.limit;
+    paintPicked();
   }
   const update = () => { state.limit = PAGE; render(); };
   const field = (label, ...body) => h('div', { className: 'sub-field' }, h('b', { textContent: label }), ...body);
@@ -146,7 +212,6 @@ export function substitutePanel(card, zukan, mode, onSelect) {
     })));
     if (!set.length) conds.append(h('p', { className: 'hint', textContent: '条件がありません。「スキル条件を追加」から選んでください。' }));
   };
-  const setTabs = () => segmented([[0, '条件1'], [1, '条件2']], state.active, (i) => { state.active = i; renderConds(); }, 'sets');
 
   root.append(h('div', { className: 'sub-origin' }, icon(card, card.id),
     h('span', {}, h('small', { textContent: `No.${card.id}` }), h('b', { textContent: card.name }))));
@@ -166,46 +231,48 @@ export function substitutePanel(card, zukan, mode, onSelect) {
         turnInput, h('small', { textContent: 'T' }),
         segmented(OPS, state.turn.op, (op) => { state.turn.op = op; update(); }))),
       field('ランダム・変化後スキルの効果を', segmented([[0, '含めない'], [1, '含める']], 0, (x) => { state.random = x === 1; update(); })),
-      field('条件設定（条件1 または 条件2）', setTabs()),
+      field('条件設定（条件1 または 条件2）', segmented([[0, '条件1'], [1, '条件2']], state.active, (i) => { state.active = i; renderConds(); }, 'sets')),
       conds,
       field('スキル文で絞り込み', h('input', { type: 'search', placeholder: '例: ロック解除 遅らせ', oninput: (e) => { state.query = e.target.value; update(); } })),
     );
     renderConds();
   }
 
-  /* ----- 覚醒 ----- */
+  /* ----- 覚醒: 選んだ覚醒の個数以上を持つキャラ ----- */
   if (useAwk) {
-    const stepper = (o) => {
-      const value = h('b', { textContent: o.min });
-      const count = o.count ? h('small', { className: 'awk-orig', textContent: `元 ×${o.count}` }) : null;
-      const el = h('div', { className: `awk-opt${o.original ? ' original' : ''}${o.min ? ' on' : ''}` },
-        h('span', { className: 'awk-opt-icon', title: awakeningName(o.awk) }, awkIcon(o.awk)), count,
-        h('div', { className: 'awk-step' },
-          h('button', { type: 'button', ariaLabel: `${awakeningName(o.awk)}を減らす`, textContent: '−', onclick: () => set(o.min - 1) }),
-          value,
-          h('button', { type: 'button', ariaLabel: `${awakeningName(o.awk)}を増やす`, textContent: '＋', onclick: () => set(o.min + 1) })));
-      function set(n) { o.min = Math.max(0, Math.min(9, n)); value.textContent = o.min; el.classList.toggle('on', o.min > 0); update(); }
-      return el;
-    };
-    
-    const same = h('button', { type: 'button', className: 'btn ghost', textContent: '元キャラと同じ個数にする', onclick: () => { state.awk.forEach((o) => { o.min = o.count; }); redraw(); } });
-    const clear = h('button', { type: 'button', className: 'btn ghost', textContent: 'すべて解除', onclick: () => { state.awk.forEach((o) => { o.min = 0; }); redraw(); } });
-    const holder = h('div', { className: 'awk-holder' });
-    const redraw = () => { holder.replaceChildren(...build()); update(); };
-    const build = () => {
-      const original = state.awk.filter((o) => o.original);
-      const others = state.awk.filter((o) => !o.original);
-      return [
-      field('元キャラの覚醒（指定した個数以上を持つキャラを探します）', original.length ? h('div', { className: 'awk-opts' }, original.map(stepper)) : h('p', { className: 'hint', textContent: '覚醒がありません' })),
-      others.length ? field('代わりになる覚醒（0のままなら条件にしません）', h('div', { className: 'awk-opts' }, others.map(stepper))) : null,
-      ];
-    };
-    holder.append(...build());
-    root.append(h('div', { className: 'awk-actions' }, same, clear), holder);
+    const palette = [...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))].filter((a) => a < 150).sort((a, b) => a - b);
+    const picks = h('div', { className: 'awk-picks' });
+    const grid = h('div', { className: 'awk-grid' }, palette.map((a) => h('button', {
+      type: 'button', className: 'awk-cell', ariaLabel: `${awakeningName(a)}を追加`, title: awakeningName(a),
+      onclick: () => { state.awk.set(a, Math.min(9, (state.awk.get(a) ?? 0) + 1)); paintPicks(); update(); },
+    }, awkIcon(a))));
+    function paintPicks() {
+      const items = [...state.awk].filter(([, n]) => n > 0);
+      picks.replaceChildren(
+        h('div', { className: 'awk-picked' }, items.length ? items.map(([a, n]) => h('button', {
+          type: 'button', className: 'awk-pick', title: `${awakeningName(a)}（タップで1つ減らす）`, ariaLabel: `${awakeningName(a)} ${n}個。タップで1つ減らす`,
+          onclick: () => { state.awk.set(a, n - 1); paintPicks(); update(); },
+        }, awkIcon(a), h('b', { textContent: `×${n}` }))) : h('span', { className: 'hint', textContent: '下の覚醒をタップして追加します' })),
+        h('button', { type: 'button', className: 'awk-clear', textContent: '消去', onclick: () => { state.awk.clear(); paintPicks(); update(); } }));
+    }
+    paintPicks();
+    root.append(
+      field('覚醒（選んだ数以上を持つキャラを探します。スキブなら、スキブ+も対象）', picks, grid),
+      h('div', { className: 'awk-actions' },
+        h('button', { type: 'button', className: 'btn ghost', textContent: '元キャラの覚醒に戻す', onclick: () => { state.awk = countAwakenings(card.awakenings); paintPicks(); update(); } })),
+      field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒・シンクロ覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
+    );
   }
 
-  const attrs = segmented([['', '全属性'], ...ATTRS.map((a, i) => [i, a])], '', (a) => { state.attr = a === '' ? null : Number(a); update(); });
-  root.append(field('主属性', attrs), check('進化先がないキャラだけ（武器含む）', 'finalOnly'), summary, list, more);
+  const attrToggles = iconToggles([0, 1, 2, 3, 4], state.attrs, dropIcon, update, 'attr-toggles');
+  const typeToggles = iconToggles(TYPE_IDS, state.types, typeIcon, update, 'type-toggles');
+  root.append(
+    field('主属性（タップで入り切り）', attrToggles),
+    field('タイプ（タップで入り切り）', typeToggles),
+    check('進化先がないキャラだけ（武器含む）', 'finalOnly'),
+    field('検索結果をタップしたとき', segmented(MODES, prefs.tap, (m) => { prefs.tap = m; renderCopy(); paintPicked(); }, 'tap-mode')),
+    summary, list, more, copyBar);
+  renderCopy();
   render();
   return root;
 }

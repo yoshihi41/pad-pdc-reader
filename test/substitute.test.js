@@ -1,31 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awakeningOptions, awakeningsMatch, awakeningScore, skillSimilarity, minTurn } from '../js/substitute.js';
+import { awakeningMatch, skillSimilarity, minTurn } from '../js/substitute.js';
 
-test('元の覚醒が初期値、上位互換が候補に出る', () => {
-  const o = awakeningOptions([56, 56, 27]);
-  assert.deepEqual(o.slice(0, 2), [{ awk: 56, count: 2, min: 0, original: true }, { awk: 27, count: 1, min: 0, original: true }]);
-  const alt = o.filter((x) => !x.original);
-  assert.ok(alt.some((x) => x.awk === 21 && x.min === 0)); // スキブ
-  assert.ok(alt.some((x) => x.awk === 96)); // 2体攻撃+
+const card = (awakenings, superAwakenings = [], sync = 0) => ({ awakenings, superAwakenings, sync });
+const want = (...pairs) => new Map(pairs);
+
+test('下位を選ぶと上位も含む: スキブ1つならスキブ+でも合格', () => {
+  assert.ok(awakeningMatch(card([21]), want([21, 1])) >= 0);
+  assert.ok(awakeningMatch(card([56]), want([21, 1])) >= 0);
+  assert.ok(awakeningMatch(card([56]), want([21, 2])) >= 0); // スキブ+1個=スキブ2個
+  assert.ok(awakeningMatch(card([21]), want([56, 1])) < 0); // 上位を選んだら下位は不可
+  assert.ok(awakeningMatch(card([21, 21]), want([56, 1])) < 0);
 });
 
-test('ソウルは、他のソウル・スキブ・操作時間延長も候補', () => {
-  const awks = awakeningOptions([145]).map((o) => o.awk);
-  for (const a of [146, 147, 21, 56, 19, 53]) assert.ok(awks.includes(a), `覚醒${a}`);
+test('コンボ強化1つなら、プラス・超・極も合格', () => {
+  for (const up of [43, 107, 61, 111, 144]) assert.ok(awakeningMatch(card([up]), want([43, 1])) >= 0, `覚醒${up}`);
+  assert.ok(awakeningMatch(card([43]), want([107, 1])) < 0);
+  assert.ok(awakeningMatch(card([61, 144]), want([43, 2])) >= 0);
 });
 
-test('コンボ強化はプラス・超・極も候補', () => {
-  const awks = awakeningOptions([43]).map((o) => o.awk);
-  for (const a of [107, 61, 111, 144]) assert.ok(awks.includes(a), `覚醒${a}`);
+test('2体攻撃(Way)も上位を含む', () => {
+  assert.ok(awakeningMatch(card([96]), want([27, 1])) >= 0);
+  assert.ok(awakeningMatch(card([27]), want([27, 2])) < 0);
 });
 
-test('個数以上で絞り込む(0は条件なし)', () => {
-  const opts = [{ awk: 21, min: 0 }, { awk: 56, min: 1 }];
-  assert.equal(awakeningsMatch([56, 27], opts), true);
-  assert.equal(awakeningsMatch([21, 21], opts), false);
-  assert.equal(awakeningsMatch([21, 21], [{ awk: 21, min: 2 }]), true);
-  assert.equal(awakeningScore([56, 56], [{ awk: 56, min: 1 }]), 2);
+test('全部の条件を満たす必要がある。条件が空ならそのまま通す', () => {
+  assert.ok(awakeningMatch(card([21, 27]), want([21, 1], [27, 1])) >= 0);
+  assert.ok(awakeningMatch(card([21]), want([21, 1], [27, 1])) < 0);
+  assert.equal(awakeningMatch(card([]), want()), 0);
+  assert.equal(awakeningMatch(card([]), want([21, 0])), 0);
+});
+
+test('超覚醒・シンクロ覚醒はモンスター用のときだけ数える', () => {
+  const c = card([21], [56, 27], 130);
+  assert.ok(awakeningMatch(c, want([21, 2])) < 0); // アシスト: 基本覚醒だけ
+  assert.ok(awakeningMatch(c, want([21, 2]), { monster: true }) >= 0); // 超覚醒のスキブ+
+  assert.ok(awakeningMatch(c, want([130, 1]), { monster: true }) >= 0); // シンクロ
+  assert.ok(awakeningMatch(c, want([130, 1])) < 0);
+  assert.ok(awakeningMatch(c, want([56, 1], [27, 1]), { monster: true }) < 0); // 超覚醒は1つだけ選べる
 });
 
 test('スキルの類似度', () => {
