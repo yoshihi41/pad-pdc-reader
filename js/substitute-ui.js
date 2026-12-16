@@ -1,7 +1,7 @@
 // 代用探しの画面。mode: 'skill' | 'awakening' | 'both'
 import { h, icon, normalize } from './zukan.js';
 import {
-  awakeningName, countAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
+  awakeningName, awakeningLayout, countAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
 } from './substitute.js';
 import {
   GROUPS, CATEGORIES, CATEGORY, OPS, ORB_NAMES, newCondition, skillMatches, turnMatches, conditionsFromEffects,
@@ -96,6 +96,9 @@ function pickCategory(onPick) {
   dialog.scrollTop = 0;
 }
 
+// 選んだ値を持つか。all=true なら全部、false ならどれか
+const hasChosen = (own, chosen, all) => (all ? [...chosen].every((v) => own.includes(v)) : own.some((v) => chosen.has(v)));
+
 // handlers: { onSwitch(id) キャラを変更, onPeek(id) 詳細だけ見る, onCopy(text, message) }
 export function substitutePanel(card, zukan, mode, handlers) {
   const useSkill = mode !== 'awakening';
@@ -105,7 +108,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
     sets: [conditionsFromEffects(zukan.fx[card.skillId]), []], active: 0,
     turn: { which: 'max', op: 'lte', value: card.skill ? minTurn(card) : null }, random: false, query: '',
     awk: countAwakenings(card.awakenings), monster: false,
-    attrs: new Set([0, 1, 2, 3, 4]), types: new Set(TYPE_IDS), finalOnly: true, limit: PAGE,
+    attrs: new Set([0, 1, 2, 3, 4]), types: new Set(TYPE_IDS), attrAll: false, typeAll: false, finalOnly: true, limit: PAGE,
   };
 
   const root = h('div', { className: 'sub' });
@@ -118,14 +121,15 @@ export function substitutePanel(card, zukan, mode, handlers) {
 
   function compute() {
     const q = normalize(state.query.trim()).split(/\s+/).filter(Boolean);
-    const allAttrs = state.attrs.size === 5;
-    const allTypes = state.types.size === TYPE_IDS.length;
+    // Or: どれかを持つ / And: 選んだものをすべて持つ。Orで全部選択のときは絞り込まない
+    const filterAttrs = state.attrAll || state.attrs.size < 5;
+    const filterTypes = state.typeAll || state.types.size < TYPE_IDS.length;
     const rows = [];
     for (const c of zukan.list) {
       if (c.id === card.id || !isCandidate(c)) continue;
       if (state.finalOnly && !finals.has(c.id)) continue;
-      if (!allAttrs && !state.attrs.has(c.attrs[0])) continue;
-      if (!allTypes && !c.types.some((t) => state.types.has(t))) continue;
+      if (filterAttrs && !hasChosen([c.attrs[0], c.attrs[1]], state.attrs, state.attrAll)) continue;
+      if (filterTypes && !hasChosen(c.types, state.types, state.typeAll)) continue;
       let sim = 0;
       if (useSkill) {
         if (!c.skill) continue;
@@ -183,6 +187,9 @@ export function substitutePanel(card, zukan, mode, handlers) {
           useSkill && card.skill ? h('em', { className: 'is-skill', textContent: `スキル ${Math.round(sim * 100)}%` }) : null,
           c.canAssist && h('em', { textContent: 'アシスト可' })),
         h('span', { className: 'name', textContent: c.name }),
+        h('span', { className: 'sub-ids' },
+          [...new Set(c.attrs.slice(0, 2).filter((a) => a >= 0))].map(dropIcon),
+          c.types.filter((t) => TYPE_NAMES[t]).map(typeIcon)),
         h('small', { textContent: `No.${c.id}${useSkill ? `　${c.skill[0]}（${turnText(c)}）` : ''}` }),
         useSkill ? h('small', { className: 'desc', textContent: c.skill[1].replace(/\s+/g, ' ') }) : null,
         useAwk && c.awakenings.length ? h('span', { className: 'awk mini' }, c.awakenings.map(awkIcon)) : null));
@@ -240,14 +247,17 @@ export function substitutePanel(card, zukan, mode, handlers) {
 
   /* ----- 覚醒: 選んだ覚醒の個数以上を持つキャラ ----- */
   if (useAwk) {
-    const palette = [...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))].filter((a) => a < 150).sort((a, b) => a - b);
+    const layout = awakeningLayout([...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))].filter((a) => a < 150));
+    const order = layout.flatMap((s) => s.ids);
     const picks = h('div', { className: 'awk-picks' });
-    const grid = h('div', { className: 'awk-grid' }, palette.map((a) => h('button', {
-      type: 'button', className: 'awk-cell', ariaLabel: `${awakeningName(a)}を追加`, title: awakeningName(a),
-      onclick: () => { state.awk.set(a, Math.min(9, (state.awk.get(a) ?? 0) + 1)); paintPicks(); update(); },
-    }, awkIcon(a))));
+    const grid = h('div', { className: 'awk-grid' }, layout.map((s) => h('section', {},
+      h('h5', { textContent: s.title }),
+      h('div', { className: 'awk-cells' }, s.ids.map((a) => h('button', {
+        type: 'button', className: 'awk-cell', ariaLabel: `${awakeningName(a)}を追加`, title: awakeningName(a),
+        onclick: () => { state.awk.set(a, Math.min(9, (state.awk.get(a) ?? 0) + 1)); paintPicks(); update(); },
+      }, awkIcon(a)))))));
     function paintPicks() {
-      const items = [...state.awk].filter(([, n]) => n > 0);
+      const items = [...state.awk].filter(([, n]) => n > 0).sort(([x], [y]) => order.indexOf(x) - order.indexOf(y));
       picks.replaceChildren(
         h('div', { className: 'awk-picked' }, items.length ? items.map(([a, n]) => h('button', {
           type: 'button', className: 'awk-pick', title: `${awakeningName(a)}（タップで1つ減らす）`, ariaLabel: `${awakeningName(a)} ${n}個。タップで1つ減らす`,
@@ -267,8 +277,8 @@ export function substitutePanel(card, zukan, mode, handlers) {
   const attrToggles = iconToggles([0, 1, 2, 3, 4], state.attrs, dropIcon, update, 'attr-toggles');
   const typeToggles = iconToggles(TYPE_IDS, state.types, typeIcon, update, 'type-toggles');
   root.append(
-    field('主属性（タップで入り切り）', attrToggles),
-    field('タイプ（タップで入り切り）', typeToggles),
+    field('属性（主・サブ。タップで入り切り）', attrToggles, segmented([[0, 'Or（どれか）'], [1, 'And（すべて）']], 0, (x) => { state.attrAll = x === 1; update(); }, 'andor')),
+    field('タイプ（タップで入り切り）', typeToggles, segmented([[0, 'Or（どれか）'], [1, 'And（すべて）']], 0, (x) => { state.typeAll = x === 1; update(); }, 'andor')),
     check('進化先がないキャラだけ（武器含む）', 'finalOnly'),
     field('検索結果をタップしたとき', segmented(MODES, prefs.tap, (m) => { prefs.tap = m; renderCopy(); paintPicked(); }, 'tap-mode')),
     summary, list, more, copyBar);

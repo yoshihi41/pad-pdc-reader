@@ -50,3 +50,13 @@ test('スキルの類似度', () => {
   assert.ok(skillSimilarity(a, far, sig) < 0.2);
   assert.equal(minTurn(a), 6);
 });
+
+import { awakeningLayout } from '../js/substitute.js';
+test('覚醒の並び: 下位の次に上位、種類ごとにまとめる', () => {
+  const layout = awakeningLayout([111, 43, 21, 56, 107, 1, 2, 61, 27, 96, 145, 999]);
+  const ids = (title) => layout.find((s) => s.title === title).ids;
+  assert.deepEqual(ids('火力'), [27, 96, 43, 107, 61, 111]);
+  assert.deepEqual(ids('ステータス'), [1, 2]);
+  assert.deepEqual(ids('回復・時間・スキル'), [21, 56]);
+  assert.deepEqual(layout.at(-1), { title: 'その他', ids: [145, 999] });
+});

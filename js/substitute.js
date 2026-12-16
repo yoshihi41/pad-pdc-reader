@@ -18,6 +18,30 @@ const FAMILIES = [
 ];
 const familyOf = new Map(FAMILIES.flatMap((f) => f.ids.map((id) => [id, f])));
 
+// 覚醒の並び。同じ系統(下位→上位)を続け、種類ごとにまとめる
+const attrPairs = (a, b) => [0, 1, 2, 3, 4].flatMap((i) => [a + i, b + i]);
+export const AWAKENING_SECTIONS = [
+  ['ステータス', [1, 2, 3, 127, 142, 46, 47, 57, 58, 65, 66, 67]],
+  ['火力', [27, 96, 45, 50, 43, 107, 61, 111, 144, 60, 108, 126, 78, 110, 79, 112, 80, 113, 81, 114, ...attrPairs(22, 116), ...attrPairs(73, 121)]],
+  ['ドロップ強化', [...attrPairs(14, 99), 29, 104]],
+  ['軽減・耐性', [4, 5, 6, 7, 8, 10, 52, 11, 68, 12, 69, 13, 70, 28, 54, 55, 48, 109]],
+  ['回復・時間・スキル', [9, 98, 59, 20, 115, 19, 53, 21, 56, 51, 97, 30, 44, 62, 71, 72, 49]],
+  ['キラー', [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]],
+];
+// 使われている覚醒だけを、上の並びで返す。どこにも入らないものは「その他」に番号順で
+export function awakeningLayout(available) {
+  const have = new Set(available);
+  const used = new Set();
+  const sections = AWAKENING_SECTIONS.map(([title, ids]) => {
+    const list = ids.filter((id) => have.has(id));
+    list.forEach((id) => used.add(id));
+    return { title, ids: list };
+  }).filter((s) => s.ids.length);
+  const rest = [...have].filter((id) => !used.has(id)).sort((a, b) => a - b);
+  if (rest.length) sections.push({ title: 'その他', ids: rest });
+  return sections;
+}
+
 export const countAwakenings = (ids) => {
   const m = new Map();
   for (const a of ids) m.set(a, (m.get(a) ?? 0) + 1);
