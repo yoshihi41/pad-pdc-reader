@@ -2,6 +2,7 @@
 import { buildTree } from './evolution.js';
 const IMG = 'https://mapaler.github.io/PADDashFormation/images/';
 export const ATTRS = ['火', '水', '木', '光', '闇'];
+const ATTR_LABELS = ['メイン', 'サブ', '第三'];
 const TYPES = { 0: '進化用', 1: 'バランス', 2: '体力', 3: '回復', 4: 'ドラゴン', 5: '神', 6: '攻撃', 7: '悪魔', 8: 'マシン', 12: '能力覚醒用', 14: '強化合成用', 15: '売却用' };
 
 let promise;
@@ -12,7 +13,7 @@ export function loadZukan() {
       const list = cards.map((c) => ({
         id: c[0], name: c[1], attrs: c[2], types: c[3], rarity: c[4], cost: c[5], maxLevel: c[6],
         hp: c[7], atk: c[8], rcv: c[9], awakenings: c[10], superAwakenings: c[11],
-        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16], skillId: c[17], sync: c[18],
+        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16], skillId: c[17], sync: c[18], granted: c[19] ?? [],
       }));
       return {
         list,
@@ -97,7 +98,9 @@ export function detail(card, zukan, onSelect) {
         h('small', { textContent: `No.${card.id}　★${card.rarity}　コスト${card.cost}` }),
         h('h2', { textContent: card.name }),
         h('div', { className: 'tags' },
-          card.attrs.filter((a) => ATTRS[a]).map((a) => h('span', { className: `drop-icon d${a}`, role: 'img', ariaLabel: `${ATTRS[a]}属性`, title: ATTRS[a] })),
+          card.attrs.map((a, i) => ATTRS[a] && h('span', { className: 'attr-chip', title: ATTR_LABELS[i] },
+            h('span', { className: `drop-icon d${a}`, role: 'img', ariaLabel: `${ATTR_LABELS[i]}${ATTRS[a]}属性` }),
+            h('small', { textContent: ATTR_LABELS[i] }))),
           card.types.filter((t) => TYPES[t]).map((t) => h('span', { className: 'tag', textContent: TYPES[t] })),
           card.canAssist && h('span', { className: 'tag assist', textContent: 'アシスト可' }),
         ),
@@ -107,6 +110,7 @@ export function detail(card, zukan, onSelect) {
       [['HP', card.hp], ['攻撃', card.atk], ['回復', card.rcv], ['最大Lv', card.maxLevel]]
         .map(([k, v]) => h('div', {}, h('dt', { textContent: k }), h('dd', { textContent: v })))),
     card.awakenings.length ? block('覚醒スキル', awakenings(card.awakenings)) : null,
+    card.granted.length ? block('消滅後に付与される覚醒', awakenings(card.granted)) : null,
     card.superAwakenings.length ? block('超覚醒', awakenings(card.superAwakenings)) : null,
     skillBlock('スキル', card.skill, true),
     skillBlock('リーダースキル', card.leader, false),

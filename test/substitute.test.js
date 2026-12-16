@@ -97,3 +97,10 @@ test('Lv1のアシスト武器も候補に含む', () => {
   assert.equal(isCandidate({ types: [5], maxLevel: 1, canAssist: 0 }), false);
   assert.equal(isCandidate({ types: [0], maxLevel: 99, canAssist: 1 }), false);
 });
+
+test('消滅アシストは付与される覚醒でもマッチする', async () => {
+  const { awakeningMatch } = await import('../js/substitute.js');
+  const card = { awakenings: [], superAwakenings: [], granted: [91, 109], sync: 0 };
+  assert.ok(awakeningMatch(card, new Map([[91, 1]])) >= 0);
+  assert.equal(awakeningMatch({ ...card, granted: [] }, new Map([[91, 1]])), -1);
+});

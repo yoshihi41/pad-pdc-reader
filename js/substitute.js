@@ -103,7 +103,9 @@ export function initialAwakenings(ids) {
 export function awakeningMatch(card, selected, { monster = false } = {}) {
   if (![...selected.values()].some((n) => n > 0)) return 0;
   const have = countAwakenings(card.awakenings);
-  if (!monster) return awakeningSurplus(have, selected);
+  // 消滅アシストは、消滅後に付与される覚醒でも一致とみなす
+  const granted = card.granted?.length ? awakeningSurplus(countAwakenings(card.granted), selected) : -Infinity;
+  if (!monster) return Math.max(awakeningSurplus(have, selected), granted);
   if (card.sync) have.set(card.sync, (have.get(card.sync) ?? 0) + 1);
   let best = awakeningSurplus(have, selected);
   for (const s of new Set(card.superAwakenings)) {
