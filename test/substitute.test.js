@@ -65,7 +65,7 @@ import { initialAwakenings, awakeningLayout as layoutOf } from '../js/substitute
 test('元キャラの覚醒: スキブ1個+スキブ+1個は、スキブ3個以上で探す', () => {
   assert.deepEqual([...initialAwakenings([21, 56, 27])], [[21, 3], [27, 1]]);
   assert.deepEqual([...initialAwakenings([56, 56])], [[56, 2]]); // 上位だけなら上位のまま
-  assert.deepEqual([...initialAwakenings([43, 107, 61])], [[43, 3]]);
+  assert.deepEqual([...initialAwakenings([43, 107, 61])], [[43, 4]]); // +は通常2つぶん
   assert.deepEqual([...initialAwakenings([61])], [[61, 1]]);
 });
 
@@ -82,4 +82,18 @@ test('上位と下位を両方選んだときは、合計で数える', () => {
 test('縦消しの覚醒(149-153)は火力に並ぶ', () => {
   const ids = layoutOf([149, 150, 151, 152, 153, 78]).find((s) => s.title === '火力').ids;
   assert.deepEqual(ids, [78, 149, 150, 151, 152, 153]);
+});
+
+import { isCandidate } from '../js/substitute.js';
+test('コンボ強化+は通常のコンボ強化2つぶん', () => {
+  assert.ok(awakeningMatch(card([107]), want([43, 2])) >= 0);
+  assert.ok(awakeningMatch(card([111]), want([61, 2])) >= 0);
+  assert.ok(awakeningMatch(card([125]), want([77, 2])) >= 0); // 闇コンボ強化+
+  assert.ok(awakeningMatch(card([77]), want([125, 1])) < 0);
+  assert.ok(awakeningMatch(card([96]), want([27, 2])) >= 0);
+});
+test('Lv1のアシスト武器も候補に含む', () => {
+  assert.equal(isCandidate({ types: [5], maxLevel: 1, canAssist: 1 }), true);
+  assert.equal(isCandidate({ types: [5], maxLevel: 1, canAssist: 0 }), false);
+  assert.equal(isCandidate({ types: [0], maxLevel: 99, canAssist: 1 }), false);
 });
