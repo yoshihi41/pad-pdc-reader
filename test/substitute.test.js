@@ -60,3 +60,26 @@ test('覚醒の並び: 下位の次に上位、種類ごとにまとめる', () 
   assert.deepEqual(ids('回復・時間・スキル'), [21, 56]);
   assert.deepEqual(layout.at(-1), { title: 'その他', ids: [145, 999] });
 });
+
+import { initialAwakenings, awakeningLayout as layoutOf } from '../js/substitute.js';
+test('元キャラの覚醒: スキブ1個+スキブ+1個は、スキブ3個以上で探す', () => {
+  assert.deepEqual([...initialAwakenings([21, 56, 27])], [[21, 3], [27, 1]]);
+  assert.deepEqual([...initialAwakenings([56, 56])], [[56, 2]]); // 上位だけなら上位のまま
+  assert.deepEqual([...initialAwakenings([43, 107, 61])], [[43, 3]]);
+  assert.deepEqual([...initialAwakenings([61])], [[61, 1]]);
+});
+
+test('上位と下位を両方選んだときは、合計で数える', () => {
+  const sel = want([21, 1], [56, 1]);
+  assert.ok(awakeningMatch(card([56, 21]), sel) >= 0);
+  assert.ok(awakeningMatch(card([56]), sel) < 0); // 2個ぶんしかない
+  assert.ok(awakeningMatch(card([56, 56]), sel) >= 0);
+  assert.ok(awakeningMatch(card([21, 21, 21]), want([21, 1], [56, 1])) < 0); // 56が必要
+  assert.ok(awakeningMatch(card([43]), want([43, 1], [107, 1])) < 0);
+  assert.ok(awakeningMatch(card([107, 61]), want([43, 1], [107, 1])) >= 0);
+});
+
+test('縦消しの覚醒(149-153)は火力に並ぶ', () => {
+  const ids = layoutOf([149, 150, 151, 152, 153, 78]).find((s) => s.title === '火力').ids;
+  assert.deepEqual(ids, [78, 149, 150, 151, 152, 153]);
+});

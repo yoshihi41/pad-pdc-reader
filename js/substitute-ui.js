@@ -1,7 +1,7 @@
 // 代用探しの画面。mode: 'skill' | 'awakening' | 'both'
 import { h, icon, normalize } from './zukan.js';
 import {
-  awakeningName, awakeningLayout, countAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
+  awakeningName, awakeningLayout, initialAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
 } from './substitute.js';
 import {
   GROUPS, CATEGORIES, CATEGORY, OPS, ORB_NAMES, newCondition, skillMatches, turnMatches, conditionsFromEffects,
@@ -107,7 +107,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
   const state = {
     sets: [conditionsFromEffects(zukan.fx[card.skillId]), []], active: 0,
     turn: { which: 'max', op: 'lte', value: card.skill ? minTurn(card) : null }, random: false, query: '',
-    awk: countAwakenings(card.awakenings), monster: false,
+    awk: initialAwakenings(card.awakenings), monster: false,
     attrs: new Set([0, 1, 2, 3, 4]), types: new Set(TYPE_IDS), attrAll: false, typeAll: false, finalOnly: true, limit: PAGE,
   };
 
@@ -247,7 +247,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
 
   /* ----- 覚醒: 選んだ覚醒の個数以上を持つキャラ ----- */
   if (useAwk) {
-    const layout = awakeningLayout([...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))].filter((a) => a < 150));
+    const layout = awakeningLayout([...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))]);
     const order = layout.flatMap((s) => s.ids);
     const picks = h('div', { className: 'awk-picks' });
     const grid = h('div', { className: 'awk-grid' }, layout.map((s) => h('section', {},
@@ -269,7 +269,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
     root.append(
       field('覚醒（選んだ数以上を持つキャラを探します。スキブなら、スキブ+も対象）', picks, grid),
       h('div', { className: 'awk-actions' },
-        h('button', { type: 'button', className: 'btn ghost', textContent: '元キャラの覚醒に戻す', onclick: () => { state.awk = countAwakenings(card.awakenings); paintPicks(); update(); } })),
+        h('button', { type: 'button', className: 'btn ghost', textContent: '元キャラの覚醒に戻す', onclick: () => { state.awk = initialAwakenings(card.awakenings); paintPicks(); update(); } })),
       field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒・シンクロ覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
     );
   }
