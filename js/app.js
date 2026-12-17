@@ -318,7 +318,7 @@ async function renderZukan() {
     info.textContent = total > items.length ? `${total}件中 ${items.length}件を表示` : `${total}件`;
     $('#more').hidden = total <= items.length;
     $('#zukan-list').replaceChildren(...items.map((c) =>
-      h('button', { type: 'button', className: 'card', onclick: () => openDetail(c.id, 'assist') },
+      h('button', { type: 'button', className: 'card', onclick: () => openDetail(c.id, c.awakenings.includes(49) ? 'assist' : 'monster') },
         icon(c, c.id), h('span', {}, h('small', { textContent: `No.${c.id}` }), c.name))));
     renderChips(zukan);
   } catch (e) {
