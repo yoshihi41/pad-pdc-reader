@@ -249,12 +249,14 @@ export function substitutePanel(card, zukan, mode, handlers) {
     const layout = awakeningLayout([...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))]);
     const order = layout.flatMap((s) => s.ids);
     const picks = h('div', { className: 'awk-picks' });
-    const grid = h('div', { className: 'awk-grid' }, layout.map((s) => h('details', { className: 'awk-sec', open: s.ids.some((a) => state.awk.get(a) > 0) },
-      h('summary', {}, h('b', { textContent: s.title }), h('small', { textContent: `${s.ids.length}種` })),
-      h('div', { className: 'awk-cells' }, s.ids.map((a) => h('button', {
-        type: 'button', className: 'awk-cell', ariaLabel: `${awakeningName(a)}を追加`, title: awakeningName(a),
-        onclick: () => { state.awk.set(a, Math.min(9, (state.awk.get(a) ?? 0) + 1)); paintPicks(); update(); },
-      }, awkIcon(a)))))));
+    const grid = h('details', { className: 'awk-grid awk-acc' },
+      h('summary', {}, h('b', { textContent: '覚醒を選ぶ' }), h('small', { textContent: `${order.length}種` })),
+      layout.map((s) => h('section', {},
+        h('h5', { textContent: s.title }),
+        h('div', { className: 'awk-cells' }, s.ids.map((a) => h('button', {
+          type: 'button', className: 'awk-cell', ariaLabel: `${awakeningName(a)}を追加`, title: awakeningName(a),
+          onclick: () => { state.awk.set(a, Math.min(9, (state.awk.get(a) ?? 0) + 1)); paintPicks(); update(); },
+        }, awkIcon(a)))))));
     function paintPicks() {
       const items = [...state.awk].filter(([, n]) => n > 0).sort(([x], [y]) => order.indexOf(x) - order.indexOf(y));
       picks.replaceChildren(
@@ -271,7 +273,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
         h('button', { type: 'button', className: 'btn ghost', textContent: '元キャラの覚醒に戻す', onclick: () => { state.awk = initialAwakenings(card.awakenings); paintPicks(); update(); } })),
       h('label', { className: 'sub-check' },
         h('input', { type: 'checkbox', checked: state.relaxSoul, onchange: (e) => { state.relaxSoul = e.target.checked; update(); } }),
-        '各種ソウルを選んだとき、下位の覚醒も対象にする（希望→スキブ+、勇気→封印耐性、幸運→操作時間延長+）'),
+        'ソウルの下位覚醒も含む'),
       field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒・シンクロ覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
     );
   }

@@ -277,12 +277,12 @@ summary { cursor: pointer; font-size: 13px; color: var(--sub); }
 .awk-clear { align-self: stretch; padding: 0 8px; font-size: 12px; font-weight: 700; color: #7db4ff; background: none; border: 0; border-left: 2px solid var(--line); }
 .awk-grid { display: grid; gap: 6px; padding: 4px; background: var(--field); border-radius: 12px; }
 .awk-sec { border-radius: 10px; }
-.awk-sec > summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 4px 10px; font-size: 13px; cursor: pointer; list-style: none; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; }
-.awk-sec > summary::-webkit-details-marker { display: none; }
-.awk-sec > summary::after { content: '▾'; color: var(--gold); margin-left: 8px; }
-.awk-sec[open] > summary::after { content: '▴'; }
-.awk-sec > summary small { margin-left: auto; opacity: .7; }
-.awk-sec[open] > summary { border-color: var(--gold-d); }
+.awk-acc > summary, .awk-sec > summary { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 4px 10px; font-size: 13px; cursor: pointer; list-style: none; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; }
+.awk-acc > summary::-webkit-details-marker, .awk-sec > summary::-webkit-details-marker { display: none; }
+.awk-acc > summary::after, .awk-sec > summary::after { content: '▾'; color: var(--gold); margin-left: 8px; }
+.awk-acc[open] > summary::after, .awk-sec[open] > summary::after { content: '▴'; }
+.awk-acc > summary small, .awk-sec > summary small { margin-left: auto; opacity: .7; }
+.awk-acc[open] > summary, .awk-sec[open] > summary { border-color: var(--gold-d); }
 .stage { margin: 6px 0; padding: 8px; background: var(--field); border-radius: 10px; }
 .stage small { color: var(--gold); }
 .awk-cell { display: grid; place-items: center; height: 44px; padding: 0; background: none; border: 0; border-radius: 8px; }
