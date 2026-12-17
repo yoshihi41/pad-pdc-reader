@@ -13,11 +13,12 @@ export function loadZukan() {
       const list = cards.map((c) => ({
         id: c[0], name: c[1], attrs: c[2], types: c[3], rarity: c[4], cost: c[5], maxLevel: c[6],
         hp: c[7], atk: c[8], rcv: c[9], awakenings: c[10], superAwakenings: c[11],
-        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16], skillId: c[17], sync: c[18], granted: c[19] ?? [],
+        skill: skills[c[12]], leader: skills[c[13]], canAssist: !!c[14], root: c[15], alt: c[16], skillId: c[17], sync: c[18], granted: c[19] ?? [], stages: c[20] ?? null,
       }));
       return {
         list,
         byId: new Map(list.map((c) => [c.id, c])),
+        skills,
         caps,
         evo,
         sig,
@@ -61,6 +62,18 @@ function skillBlock(label, s, showTurn) {
   const [name, desc, cd, lv] = s;
   const turn = showTurn && cd ? `（${cd}→${cd - Math.max(0, lv - 1)}ターン）` : '';
   return block(label, h('strong', { textContent: name + turn }), h('p', { textContent: desc }));
+}
+
+// スキル進化(使うと次の段階に変わる)。stages = [ループするか, 2段階目のID, 3段階目のID...]
+function stageBlocks([loop, ...ids], skills) {
+  return block(loop ? 'スキル進化（使うたびに変化し、最後は最初に戻る）' : 'スキル進化後（使うと変化）',
+    ids.map((id, i) => {
+      const [name, desc, cd, lv] = skills[id] ?? [];
+      if (!name) return null;
+      const turn = cd ? `（${cd}→${cd - Math.max(0, lv - 1)}ターン）` : '';
+      return h('div', { className: 'stage' },
+        h('small', { textContent: `${i + 2}段階目` }), h('strong', { textContent: name + turn }), h('p', { textContent: desc }));
+    }));
 }
 
 function evolutionTree(card, zukan, onSelect) {
@@ -113,6 +126,7 @@ export function detail(card, zukan, onSelect) {
     card.granted.length ? block('消滅後に付与される覚醒', awakenings(card.granted)) : null,
     card.superAwakenings.length ? block('超覚醒', awakenings(card.superAwakenings)) : null,
     skillBlock('スキル', card.skill, true),
+    card.stages && stageBlocks(card.stages, zukan.skills),
     skillBlock('リーダースキル', card.leader, false),
     evolutionTree(card, zukan, onSelect),
     h('a', { className: 'btn ghost', href: `https://www.google.com/search?q=${q}`, target: '_blank', rel: 'noopener', textContent: '攻略サイトの評価を探す' }),

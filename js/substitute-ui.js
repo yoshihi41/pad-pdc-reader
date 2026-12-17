@@ -1,7 +1,8 @@
 // 代用探しの画面。mode: 'skill' | 'awakening' | 'both'
 import { h, icon, normalize } from './zukan.js';
+import { pushScreen, back } from './nav.js';
 import {
-  awakeningName, awakeningLayout, initialAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
+  awakeningName, awakeningLayout, relaxSouls, SOULS, initialAwakenings, awakeningMatch, skillSimilarity, minTurn, finalForms, isCandidate,
 } from './substitute.js';
 import {
   GROUPS, CATEGORIES, CATEGORY, OPS, ORB_NAMES, newCondition, skillMatches, turnMatches, conditionsFromEffects,
@@ -87,13 +88,11 @@ function conditionCard(cond, { onChange, onRemove }) {
 
 // 「スキル条件を追加」の選択画面
 function pickCategory(onPick) {
-  const dialog = document.querySelector('#skill-picker');
-  dialog.querySelector('.picker-body').replaceChildren(...GROUPS.map((title, g) =>
+  const body = h('div', { className: 'picker-body' }, GROUPS.map((title, g) =>
     h('section', {}, h('h3', { textContent: title }),
       h('div', { className: 'picker-grid' }, CATEGORIES.filter((c) => c.group === g).map((c) =>
-        h('button', { type: 'button', textContent: c.label, onclick: () => { dialog.close(); onPick(c.id); } }))))));
-  dialog.showModal();
-  dialog.scrollTop = 0;
+        h('button', { type: 'button', textContent: c.label, onclick: () => { back(); onPick(c.id); } }))))));
+  pushScreen({ title: 'スキル条件を追加', body, kind: 'picker' });
 }
 
 // 選んだ値を持つか。all=true なら全部、false ならどれか
@@ -107,7 +106,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
   const state = {
     sets: [conditionsFromEffects(zukan.fx[card.skillId]), []], active: 0,
     turn: { which: 'max', op: 'lte', value: card.skill ? minTurn(card) : null }, random: false, query: '',
-    awk: initialAwakenings(card.awakenings), monster: false,
+    awk: initialAwakenings(card.awakenings), monster: false, relaxSoul: false,
     attrs: new Set([0, 1, 2, 3, 4]), types: new Set(TYPE_IDS), attrAll: false, typeAll: false, finalOnly: true, limit: PAGE,
   };
 
@@ -140,7 +139,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
       }
       let surplus = 0;
       if (useAwk) {
-        surplus = awakeningMatch(c, state.awk, { monster: state.monster });
+        surplus = awakeningMatch(c, state.relaxSoul ? relaxSouls(state.awk) : state.awk, { monster: state.monster });
         if (surplus < 0) continue;
       }
       rows.push({ c, sim, surplus });
@@ -250,8 +249,8 @@ export function substitutePanel(card, zukan, mode, handlers) {
     const layout = awakeningLayout([...new Set(zukan.list.flatMap((c) => [...c.awakenings, ...c.superAwakenings]))]);
     const order = layout.flatMap((s) => s.ids);
     const picks = h('div', { className: 'awk-picks' });
-    const grid = h('div', { className: 'awk-grid' }, layout.map((s) => h('section', {},
-      h('h5', { textContent: s.title }),
+    const grid = h('div', { className: 'awk-grid' }, layout.map((s) => h('details', { className: 'awk-sec', open: s.ids.some((a) => state.awk.get(a) > 0) },
+      h('summary', {}, h('b', { textContent: s.title }), h('small', { textContent: `${s.ids.length}種` })),
       h('div', { className: 'awk-cells' }, s.ids.map((a) => h('button', {
         type: 'button', className: 'awk-cell', ariaLabel: `${awakeningName(a)}を追加`, title: awakeningName(a),
         onclick: () => { state.awk.set(a, Math.min(9, (state.awk.get(a) ?? 0) + 1)); paintPicks(); update(); },
@@ -270,6 +269,9 @@ export function substitutePanel(card, zukan, mode, handlers) {
       field('覚醒（選んだ数以上を持つキャラを探します。スキブなら、スキブ+も対象）', picks, grid),
       h('div', { className: 'awk-actions' },
         h('button', { type: 'button', className: 'btn ghost', textContent: '元キャラの覚醒に戻す', onclick: () => { state.awk = initialAwakenings(card.awakenings); paintPicks(); update(); } })),
+      h('label', { className: 'sub-check' },
+        h('input', { type: 'checkbox', checked: state.relaxSoul, onchange: (e) => { state.relaxSoul = e.target.checked; update(); } }),
+        '各種ソウルを選んだとき、下位の覚醒も対象にする（希望→スキブ+、勇気→封印耐性、幸運→操作時間延長+）'),
       field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒・シンクロ覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
     );
   }

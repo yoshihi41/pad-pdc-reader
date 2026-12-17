@@ -1,6 +1,7 @@
 import { parsePdc, isPdcString, assistIds, baseIds, missingTeams } from './pdc.js';
 import { partyOf, teamPower, formatOku } from './power.js';
 import { toCanvas, readQr, guessTextTop, readText } from './image.js';
+import { pushScreen, topScreen, back } from './nav.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
 import { originResolver } from './henshin.js';
 import { substitutePanel } from './substitute-ui.js';
@@ -41,22 +42,19 @@ function showTab(name) {
   window.scrollTo(0, 0);
 }
 
-// 今のキャラを変えずに、別のキャラの詳細だけ見る
+// 今のキャラを変えずに、別のキャラの詳細だけ見る(戻るで元の画面に戻る)
 async function peekDetail(id) {
   const zukan = await loadZukan();
   const card = zukan.byId.get(id);
   if (!card) return toast(`No.${id} は図鑑データにありません`);
-  const peek = $('#peek');
-  $('#peek-body').replaceChildren(detail(card, zukan, peekDetail));
-  if (!peek.open) peek.showModal();
-  peek.scrollTop = 0;
+  pushScreen({ title: card.name, body: detail(card, zukan, peekDetail), kind: 'peek' });
 }
 
+// キャラの詳細。タブは下のフッターに置く。別のキャラに変えるときは画面を重ねずに中身を差し替える
 async function openDetail(id) {
   const zukan = await loadZukan();
   const card = zukan.byId.get(id);
   if (!card) return toast(`No.${id} は図鑑データにありません`);
-  const dialog = $('#dialog');
   const handlers = { onSwitch: openDetail, onPeek: peekDetail, onCopy: copy };
   const tabs = [
     ['図鑑', () => detail(card, zukan, openDetail)],
@@ -64,20 +62,19 @@ async function openDetail(id) {
     ['覚醒代用', () => substitutePanel(card, zukan, 'awakening', handlers)],
     ['スキル&覚醒', () => substitutePanel(card, zukan, 'both', handlers)],
   ];
-  const body = h('div', { className: 'dialog-view' });
   const bar = h('div', { className: 'dialog-tabs', role: 'tablist' });
   const built = new Map();
+  let screen = topScreen();
+  const reuse = screen?.kind === 'detail';
   const show = (i) => {
     if (!built.has(i)) built.set(i, tabs[i][1]());
-    body.replaceChildren(built.get(i));
+    screen.update({ body: built.get(i) });
     bar.querySelectorAll('button').forEach((b, j) => { b.ariaSelected = String(i === j); b.className = i === j ? 'on' : ''; });
-    dialog.scrollTop = 0;
   };
   bar.append(...tabs.map(([label], i) => h('button', { type: 'button', role: 'tab', textContent: label, onclick: () => show(i) })));
-  $('#dialog-body').replaceChildren(bar, body);
+  if (reuse) screen.update({ title: card.name, footer: bar });
+  else screen = pushScreen({ title: card.name, body: h('div'), footer: bar, kind: 'detail' });
   show(0);
-  if (!dialog.open) dialog.showModal();
-  dialog.scrollTop = 0;
 }
 
 /* ---------- 読み取り ---------- */
@@ -341,8 +338,8 @@ function renderChips(zukan) {
 async function openGroups() {
   const zukan = await loadZukan().catch(() => null);
   if (!zukan) return toast('図鑑データを読み込めませんでした');
-  $('#group-query').value = '';
-  $('#group-list').replaceChildren(...CATEGORIES.map((title, category) =>
+  const query = h('input', { type: 'search', id: 'group-query', placeholder: 'コラボ名で探す', ariaLabel: 'コラボ名で探す', oninput: filterGroups });
+  const list = h('div', { id: 'group-list' }, CATEGORIES.map((title, category) =>
     h('fieldset', {}, h('legend', { textContent: title }),
       zukan.groups.filter((g) => g.category === category).map((g) =>
         h('label', {},
@@ -351,7 +348,14 @@ async function openGroups() {
             onchange: (e) => { if (e.target.checked) selected.add(g.key); else selected.delete(g.key); refresh(); },
           }),
           h('span', { textContent: g.name }), h('small', { textContent: g.ids.size }))))));
-  $('#groups').showModal();
+  const footer = h('div', { className: 'group-actions' },
+    h('button', { type: 'button', className: 'btn ghost', textContent: 'すべて外す', onclick: () => {
+      selected.clear();
+      list.querySelectorAll('input').forEach((i) => { i.checked = false; });
+      refresh();
+    } }),
+    h('button', { type: 'button', className: 'btn', textContent: '決定', onclick: back }));
+  pushScreen({ title: 'コラボ・イベントを選ぶ', body: h('div', { className: 'group-screen' }, query, list), footer, kind: 'groups' });
 }
 
 function filterGroups() {
@@ -385,21 +389,11 @@ $('#range-bottom').addEventListener('input', updateRange);
 $('#ocr').addEventListener('click', () => { const item = current(); if (item) queueOcr(item); });
 $('#text').addEventListener('input', (e) => { const item = current(); if (item) item.text = e.target.value; });
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-$('#close').addEventListener('click', () => $('#dialog').close());
-$('#dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 let timer;
 $('#query').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 200); });
 $('#more').addEventListener('click', () => { limit += PAGE; renderZukan(); });
 $('#open-groups').addEventListener('click', openGroups);
-$('#group-query').addEventListener('input', filterGroups);
-$('#group-clear').addEventListener('click', () => {
-  selected.clear();
-  document.querySelectorAll('#group-list input').forEach((i) => { i.checked = false; });
-  refresh();
-});
-$('#group-done').addEventListener('click', () => $('#groups').close());
-$('#groups').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('#attr-filter').append(...ATTRS.map((name, i) =>
   h('button', {
     type: 'button', className: `orb d${i}`, ariaLabel: name, title: name, ariaPressed: 'false',

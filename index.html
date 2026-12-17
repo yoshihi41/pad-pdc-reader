@@ -75,7 +75,7 @@
 
   <div data-view="zukan" hidden>
     <input type="search" id="query" placeholder="名前・図鑑番号で検索" aria-label="図鑑を検索">
-    <button type="button" id="open-groups" aria-haspopup="dialog"><span>コラボ・イベントを選ぶ</span><small id="group-count"></small></button>
+    <button type="button" id="open-groups"><span>コラボ・イベントを選ぶ</span><small id="group-count"></small></button>
     <div id="chips"></div>
     <div id="attr-filter" role="group" aria-label="主属性で絞り込み"></div>
     <p id="zukan-info" class="note">読み込み中…</p>
@@ -89,27 +89,6 @@
   <button type="button" data-tab="zukan" aria-current="false"><span class="egg" aria-hidden="true"></span>図鑑</button>
 </nav>
 
-<dialog id="groups" aria-label="コラボ・イベントを選ぶ">
-  <input type="search" id="group-query" placeholder="コラボ名で探す" aria-label="コラボ名で探す">
-  <div id="group-list"></div>
-  <div class="group-actions">
-    <button type="button" class="btn ghost" id="group-clear">すべて外す</button>
-    <button type="button" class="btn" id="group-done">決定</button>
-  </div>
-</dialog>
-<dialog id="dialog">
-  <button type="button" id="close" aria-label="閉じる">×</button>
-  <div id="dialog-body"></div>
-</dialog>
-<dialog id="peek" aria-label="キャラの詳細">
-  <button type="button" class="peek-close" aria-label="閉じる" onclick="this.closest('dialog').close()">×</button>
-  <div id="peek-body"></div>
-</dialog>
-<dialog id="skill-picker" aria-label="スキル条件を追加">
-  <h2>スキル条件を追加</h2>
-  <div class="picker-body"></div>
-  <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">閉じる</button>
-</dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="./js/app.js"></script>
 </body>

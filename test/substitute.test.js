@@ -57,8 +57,8 @@ test('覚醒の並び: 下位の次に上位、種類ごとにまとめる', () 
   const ids = (title) => layout.find((s) => s.title === title).ids;
   assert.deepEqual(ids('火力'), [27, 96, 43, 107, 61, 111]);
   assert.deepEqual(ids('ステータス'), [1, 2]);
-  assert.deepEqual(ids('回復・時間・スキル'), [21, 56]);
-  assert.deepEqual(layout.at(-1), { title: 'その他', ids: [145, 999] });
+  assert.deepEqual(ids('回復・時間・スキル'), [21, 56, 145]);
+  assert.deepEqual(layout.at(-1), { title: 'その他', ids: [999] });
 });
 
 import { initialAwakenings, awakeningLayout as layoutOf } from '../js/substitute.js';
@@ -103,4 +103,14 @@ test('消滅アシストは付与される覚醒でもマッチする', async ()
   const card = { awakenings: [], superAwakenings: [], granted: [91, 109], sync: 0 };
   assert.ok(awakeningMatch(card, new Map([[91, 1]])) >= 0);
   assert.equal(awakeningMatch({ ...card, granted: [] }, new Map([[91, 1]])), -1);
+});
+
+test('ソウルは下位覚醒の上位互換。選択時に下位も対象にできる', async () => {
+  const { awakeningMatch, relaxSouls } = await import('../js/substitute.js');
+  const sbPlus = { awakenings: [56], superAwakenings: [], sync: 0 };
+  const soul = { awakenings: [145], superAwakenings: [], sync: 0 };
+  assert.ok(awakeningMatch(soul, new Map([[56, 1]])) >= 0); // 下位を選べば上位も対象
+  assert.equal(awakeningMatch(sbPlus, new Map([[145, 1]])), -1); // ソウルを選ぶと下位は対象外
+  assert.ok(awakeningMatch(sbPlus, relaxSouls(new Map([[145, 1]]))) >= 0); // チェックで対象に
+  assert.ok(awakeningMatch(soul, relaxSouls(new Map([[145, 1]]))) >= 0);
 });

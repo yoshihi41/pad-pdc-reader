@@ -46,6 +46,14 @@ function grantedAwakenings(id, seen = new Set()) {
   return s.type === 250 ? s.params.filter((a) => a > 0) : [];
 }
 
+// 使うたびに進化するスキル(232)・進化して最初に戻るスキル(233)の、2段階目以降のスキルID
+function evolvedStages(id) {
+  const s = skill[id];
+  if (!s || (s.type !== 232 && s.type !== 233)) return null;
+  const rest = s.params.slice(1).filter((p) => addSkill(p));
+  return rest.length ? [s.type === 233 ? 1 : 0, ...rest] : null;
+}
+
 // [id, 名前, 属性, タイプ, レア, コスト, 最大Lv, HP, 攻撃, 回復, 覚醒, 超覚醒, スキルID, LSID, アシスト可, 進化元ID, 別名, スキルID, シンクロ覚醒ID]
 const cards = mon
   .filter((c) => c && c.id > 0 && c.enabled && c.name)
@@ -53,7 +61,7 @@ const cards = mon
     c.id, c.name, c.attrs, c.types, c.rarity, c.cost, c.maxLevel,
     max(c.hp), max(c.atk), max(c.rcv), c.awakenings, c.superAwakenings,
     addSkill(c.activeSkillId), addSkill(c.leaderSkillId),
-    c.canAssist ? 1 : 0, c.evoRootId, (c.altName ?? []).join(' '), c.activeSkillId || 0, c.syncAwakening || 0, grantedAwakenings(c.activeSkillId),
+    c.canAssist ? 1 : 0, c.evoRootId, (c.altName ?? []).join(' '), c.activeSkillId || 0, c.syncAwakening || 0, grantedAwakenings(c.activeSkillId), evolvedStages(c.activeSkillId),
   ]);
 
 // 代用探し用。スキルを構成する効果の種類番号 (複合スキルは中身まで展開)

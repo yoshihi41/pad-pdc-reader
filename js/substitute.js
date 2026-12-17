@@ -9,7 +9,8 @@ export const awakeningName = (id) => nameMap.get(id) ?? `覚醒${id}`;
 // (スキブ+は2個ぶん。コンボ強化などは1個ずつ数える)
 const family = (ids, w = ids.map(() => 1)) => ({ ids, w });
 const FAMILIES = [
-  family([21, 56], [1, 2]), family([19, 53], [1, 2]), family([20, 115], [1, 2]), family([9, 98], [1, 2]),
+  // 各種ソウルは上位: 希望=スキブ+ / 勇気=封印耐性 / 幸運=操作時間延長+ と同じ個数ぶん
+  family([21, 56, 145], [1, 2, 2]), family([19, 53, 147], [1, 2, 2]), family([28, 146]), family([20, 115], [1, 2]), family([9, 98], [1, 2]),
   family([51, 97], [1, 2]), family([29, 104], [1, 2]),
   family([10, 52]), family([11, 68]), family([12, 69]), family([13, 70]),
   family([27, 96], [1, 2]), family([45, 50]), family([60, 108], [1, 2]), family([78, 110], [1, 2]),
@@ -26,8 +27,8 @@ export const AWAKENING_SECTIONS = [
   ['ステータス', [1, 2, 3, 127, 142, 46, 47, 57, 58, 65, 66, 67]],
   ['火力', [27, 96, 45, 50, 43, 107, 61, 111, 144, 60, 108, 126, 78, 110, 149, 150, 151, 152, 153, 79, 112, 80, 113, 81, 114, 82, ...attrPairs(22, 116), ...attrPairs(73, 121)]],
   ['ドロップ強化', [...attrPairs(14, 99), 29, 104]],
-  ['軽減・耐性', [4, 5, 6, 7, 8, 10, 52, 11, 68, 12, 69, 13, 70, 28, 54, 55, 48, 109]],
-  ['回復・時間・スキル', [9, 98, 59, 20, 115, 19, 53, 21, 56, 51, 97, 30, 44, 62, 71, 72, 49]],
+  ['軽減・耐性', [4, 5, 6, 7, 8, 10, 52, 11, 68, 12, 69, 13, 70, 28, 146, 54, 55, 48, 109]],
+  ['回復・時間・スキル', [9, 98, 59, 20, 115, 19, 53, 147, 21, 56, 145, 51, 97, 30, 44, 62, 71, 72, 49]],
   ['アシスト・装備', [49, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95]],
   ['キラー', [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]],
 ];
@@ -94,6 +95,20 @@ export function initialAwakenings(ids) {
     const [lowest, at] = present[0];
     const units = present.reduce((sum, [id, i]) => sum + counts.get(id) * f.w[i], 0);
     out.set(lowest, Math.round(units / f.w[at]));
+  }
+  return out;
+}
+
+// ソウルの下位にあたる覚醒。ソウルを選んだとき、これらも対象にする(任意)
+const SOUL_LOWER = new Map([[145, 56], [146, 28], [147, 53]]);
+export const SOULS = [...SOUL_LOWER.keys()];
+export function relaxSouls(selected) {
+  const out = new Map(selected);
+  for (const [soul, lower] of SOUL_LOWER) {
+    const n = out.get(soul) ?? 0;
+    if (n <= 0) continue;
+    out.delete(soul);
+    out.set(lower, (out.get(lower) ?? 0) + n);
   }
   return out;
 }
