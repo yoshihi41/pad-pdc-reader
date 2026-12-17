@@ -106,7 +106,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
   const state = {
     sets: [conditionsFromEffects(zukan.fx[card.skillId]), []], active: 0,
     turn: { which: 'max', op: 'lte', value: card.skill ? minTurn(card) : null }, random: false, query: '',
-    awk: initialAwakenings(card.awakenings), monster: false, relaxSoul: false,
+    awk: initialAwakenings(card.awakenings), monster: handlers.use === 'monster', relaxSoul: false,
     attrs: new Set([0, 1, 2, 3, 4]), types: new Set(TYPE_IDS), attrAll: false, typeAll: false, finalOnly: true, limit: PAGE,
   };
 
@@ -284,7 +284,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
       h('label', { className: 'sub-check' },
         h('input', { type: 'checkbox', checked: state.relaxSoul, onchange: (e) => { state.relaxSoul = e.target.checked; update(); } }),
         'ソウルの下位覚醒も含む'),
-      field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
+      field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒も数える)']], state.monster ? 1 : 0, (x) => { state.monster = x === 1; update(); })),
     );
   }
 

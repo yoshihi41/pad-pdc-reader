@@ -51,21 +51,24 @@ async function peekDetail(id) {
 }
 
 // キャラの詳細。タブは下のフッターに置く。別のキャラに変えるときは画面を重ねずに中身を差し替える
-async function openDetail(id) {
+async function openDetail(id, use) {
   const zukan = await loadZukan();
   const card = zukan.byId.get(id);
   if (!card) return toast(`No.${id} は図鑑データにありません`);
-  const handlers = { onSwitch: openDetail, onPeek: peekDetail, onCopy: copy };
+  let screen = topScreen();
+  const reuse = screen?.kind === 'detail';
+  // アシスト枠から開いたか、モンスター枠から開いたか。差し替えのときは前の指定を引き継ぐ
+  use ??= reuse ? screen.use : 'assist';
+  const switchTo = (next) => openDetail(next, use);
+  const handlers = { onSwitch: switchTo, onPeek: peekDetail, onCopy: copy, use };
   const tabs = [
-    ['図鑑', () => detail(card, zukan, openDetail)],
+    ['図鑑', () => detail(card, zukan, switchTo)],
     ['スキル代用', () => substitutePanel(card, zukan, 'skill', handlers)],
     ['覚醒代用', () => substitutePanel(card, zukan, 'awakening', handlers)],
     ['スキル&覚醒', () => substitutePanel(card, zukan, 'both', handlers)],
   ];
   const bar = h('div', { className: 'dialog-tabs', role: 'tablist' });
   const built = new Map();
-  let screen = topScreen();
-  const reuse = screen?.kind === 'detail';
   const show = (i) => {
     if (!built.has(i)) built.set(i, tabs[i][1]());
     screen.update({ body: built.get(i) });
@@ -74,6 +77,7 @@ async function openDetail(id) {
   bar.append(...tabs.map(([label], i) => h('button', { type: 'button', role: 'tab', textContent: label, onclick: () => show(i) })));
   if (reuse) screen.update({ title: card.name, footer: bar });
   else screen = pushScreen({ title: card.name, body: h('div'), footer: bar, kind: 'detail' });
+  screen.use = use;
   show(0);
 }
 
@@ -103,7 +107,7 @@ function powerBlock(formation, index, zukan) {
     h('details', {},
       h('summary', { textContent: 'キャラごとの内訳と条件' }),
       rows.map((row) => h('div', { className: 'power-row' },
-        h('button', { type: 'button', className: 'slot', ariaLabel: zukan.byId.get(row.id).name, onclick: () => openDetail(row.id) }, icon(zukan.byId.get(row.id), row.id)),
+        h('button', { type: 'button', className: 'slot', ariaLabel: zukan.byId.get(row.id).name, onclick: () => openDetail(row.id, 'monster') }, icon(zukan.byId.get(row.id), row.id)),
         h('ul', {}, row.hits.map((hit) => h('li', {},
           h('span', { className: `drop-icon d${hit.attr}`, role: 'img', ariaLabel: `${ATTRS[hit.attr]}属性` }),
           h('em', { textContent: formatOku(hit.cap) }),
@@ -122,7 +126,7 @@ function teamBlock(formation, index, zukan) {
   const slot = (id, kind) => {
     if (!id) return h('span', { className: 'empty', textContent: '—' });
     const card = zukan.byId.get(id);
-    return h('button', { type: 'button', className: 'slot', ariaLabel: `${kind} ${card?.name ?? ''} No.${id}`, onclick: () => openDetail(id) },
+    return h('button', { type: 'button', className: 'slot', ariaLabel: `${kind} ${card?.name ?? ''} No.${id}`, onclick: () => openDetail(id, kind === 'モンスター' ? 'monster' : 'assist') },
       icon(card, id), h('small', { textContent: id }));
   };
   return h('div', { className: `team${multi ? ` team-${label}` : ''}` },
@@ -314,7 +318,7 @@ async function renderZukan() {
     info.textContent = total > items.length ? `${total}件中 ${items.length}件を表示` : `${total}件`;
     $('#more').hidden = total <= items.length;
     $('#zukan-list').replaceChildren(...items.map((c) =>
-      h('button', { type: 'button', className: 'card', onclick: () => openDetail(c.id) },
+      h('button', { type: 'button', className: 'card', onclick: () => openDetail(c.id, 'assist') },
         icon(c, c.id), h('span', {}, h('small', { textContent: `No.${c.id}` }), c.name))));
     renderChips(zukan);
   } catch (e) {
