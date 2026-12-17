@@ -320,3 +320,7 @@ body.has-screen { overflow: hidden; }
 .group-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 640px; margin: 0 auto; }
 .screen-foot .dialog-tabs { max-width: 640px; margin: 0 auto; }
 .screen-foot .dialog-tabs button { min-height: 44px; font-size: 12px; }
+.awk-rows { display: grid; gap: 2px; }
+.awk.mini em { align-self: center; margin-right: 2px; padding: 0 6px; font-size: 10px; font-style: normal; font-weight: 700; color: #3a2400; background: var(--gold); border-radius: 999px; }
+.awk.mini.sync em { background: #7db4ff; }
+.awk.mini.granted em { background: #ff9fc8; }

@@ -178,6 +178,16 @@ export function substitutePanel(card, zukan, mode, handlers) {
     paintPicked();
   }
 
+  // 通常の覚醒に加えて、超覚醒・シンクロ覚醒・消滅後に付与される覚醒も見えるように
+  function awakeningRows(c) {
+    const line = (label, ids, cls = '') => (ids.length ? h('span', { className: `awk mini ${cls}` }, h('em', { textContent: label }), ids.map(awkIcon)) : null);
+    return h('span', { className: 'awk-rows' },
+      c.awakenings.length ? h('span', { className: 'awk mini' }, c.awakenings.map(awkIcon)) : null,
+      line('超覚醒', [...new Set(c.superAwakenings)], 'super'),
+      line('シンクロ', c.sync ? [c.sync] : [], 'sync'),
+      line('消滅後', c.granted ?? [], 'granted'));
+  }
+
   function row({ c, sim }) {
     const el = h('button', { type: 'button', className: 'sub-row', onclick: () => tap(c) },
       icon(c, c.id),
@@ -191,7 +201,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
           c.types.filter((t) => TYPE_NAMES[t]).map(typeIcon)),
         h('small', { textContent: `No.${c.id}${useSkill ? `　${c.skill[0]}（${turnText(c)}）` : ''}` }),
         useSkill ? h('small', { className: 'desc', textContent: c.skill[1].replace(/\s+/g, ' ') }) : null,
-        useAwk && c.awakenings.length ? h('span', { className: 'awk mini' }, c.awakenings.map(awkIcon)) : null));
+        useAwk ? awakeningRows(c) : null));
     rowOf.set(c.id, el);
     return el;
   }
