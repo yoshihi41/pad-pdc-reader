@@ -114,14 +114,15 @@ export function relaxSouls(selected) {
 }
 
 // 候補のキャラが条件を満たすか。monster=true なら、モンスターとして使う想定で
-// シンクロ覚醒と超覚醒(1つだけ選べる)も数える。アシストでは使えないので数えない
+// 超覚醒(1つだけ選べる)も数える。アシストでは超覚醒は数えない。シンクロ覚醒はどちらでも数える
 export function awakeningMatch(card, selected, { monster = false } = {}) {
   if (![...selected.values()].some((n) => n > 0)) return 0;
   const have = countAwakenings(card.awakenings);
+  // シンクロ覚醒は、アシスト用でも検索に含める
+  if (card.sync) have.set(card.sync, (have.get(card.sync) ?? 0) + 1);
   // 消滅アシストは、消滅後に付与される覚醒でも一致とみなす
   const granted = card.granted?.length ? awakeningSurplus(countAwakenings(card.granted), selected) : -Infinity;
   if (!monster) return Math.max(awakeningSurplus(have, selected), granted);
-  if (card.sync) have.set(card.sync, (have.get(card.sync) ?? 0) + 1);
   let best = awakeningSurplus(have, selected);
   for (const s of new Set(card.superAwakenings)) {
     have.set(s, (have.get(s) ?? 0) + 1);

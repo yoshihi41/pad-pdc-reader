@@ -31,12 +31,12 @@ test('全部の条件を満たす必要がある。条件が空ならそのま�
   assert.equal(awakeningMatch(card([]), want([21, 0])), 0);
 });
 
-test('超覚醒・シンクロ覚醒はモンスター用のときだけ数える', () => {
+test('超覚醒はモンスター用のときだけ、シンクロ覚醒はどちらでも数える', () => {
   const c = card([21], [56, 27], 130);
   assert.ok(awakeningMatch(c, want([21, 2])) < 0); // アシスト: 基本覚醒だけ
   assert.ok(awakeningMatch(c, want([21, 2]), { monster: true }) >= 0); // 超覚醒のスキブ+
   assert.ok(awakeningMatch(c, want([130, 1]), { monster: true }) >= 0); // シンクロ
-  assert.ok(awakeningMatch(c, want([130, 1])) < 0);
+  assert.ok(awakeningMatch(c, want([130, 1])) >= 0); // シンクロはアシスト用でも対象
   assert.ok(awakeningMatch(c, want([56, 1], [27, 1]), { monster: true }) < 0); // 超覚醒は1つだけ選べる
 });
 

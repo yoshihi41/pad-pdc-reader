@@ -284,7 +284,7 @@ export function substitutePanel(card, zukan, mode, handlers) {
       h('label', { className: 'sub-check' },
         h('input', { type: 'checkbox', checked: state.relaxSoul, onchange: (e) => { state.relaxSoul = e.target.checked; update(); } }),
         'ソウルの下位覚醒も含む'),
-      field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒・シンクロ覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
+      field('使い方', segmented([[0, 'アシスト'], [1, 'モンスター(超覚醒も数える)']], 0, (x) => { state.monster = x === 1; update(); })),
     );
   }
 
