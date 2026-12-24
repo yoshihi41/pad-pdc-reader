@@ -5,6 +5,9 @@ import { pushScreen, topScreen, back } from './nav.js';
 import { loadZukan, icon, detail, search, normalize, h, ATTRS } from './zukan.js';
 import { originResolver } from './henshin.js';
 import { substitutePanel } from './substitute-ui.js';
+import { initTheme } from './theme.js';
+
+initTheme();
 
 const $ = (s) => document.querySelector(s);
 const MAX_ITEMS = 5;
